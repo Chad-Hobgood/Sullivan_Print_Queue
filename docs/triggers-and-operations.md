@@ -6,8 +6,8 @@ The source contains event handler functions and utilities, but trigger definitio
 
 | Function | Intended invocation | Operational effect |
 | --- | --- | --- |
-| `authorizeScript()` | Manual, once per account as needed | Calls `MailApp.getRemainingDailyQuota()` to request email authorization |
-| `onFormSubmit(e)` | Form submit event with event object | Sets formulas and initial queue status |
+| `authorizeScript()` | Manual, once per account as needed | Requests email/Sheets authorization and verifies access to the publishing target and authorization roster |
+| `onFormSubmit(e)` | Installable spreadsheet form submit event with event object | Sets formulas; checks live roster membership; queues authorized submissions or flags, archives, and emails unauthorized submissions |
 | `onEdit(e)` | Queue edit event with event object | Stamps V when a row enters `In Progress`; archives completed/flagged rows, stamps W, and emails requester |
 | `processAnyRemainingStatusItems()` | Time-driven recovery schedule | Processes eligible completed/flagged rows older than one minute |
 | `cleanupEmptyQueueRows()` | Time-driven cleanup schedule | Deletes rows with blank status in K |
@@ -21,10 +21,18 @@ The source contains event handler functions and utilities, but trigger definitio
 ## Setup checks before enabling
 
 1. Confirm each handler is configured with the intended Apps Script trigger type and points at the correct spreadsheet. Event functions require a valid event object; do not run them from the editor without one.
-2. Run `authorizeScript()` manually as the account expected to own the automation, then complete the Google authorization flow. Confirm email sending is authorized for archive notifications.
+2. Run `authorizeScript()` manually as the account expected to own the automation, then complete the Google authorization flow. Confirm email sending is authorized for archive notifications and the account has at least viewer access to roster spreadsheet `1Dka0vN0agkMPPL1JIHRnJBXHtxX-r9wUc64YGornzdE`.
 3. Confirm `QUEUE_SHEET_NAME` and all sheet names/columns against the live spreadsheet.
 4. Confirm schedules and timezone in Apps Script. The source does not specify a timezone or exact schedule.
 5. Test row movement, email behavior, and cleanup against a spreadsheet copy before activating operational triggers.
+
+## Form authorization setup and review
+
+1. Deploy both new queue helper files (`Check_User_Authorization.js` and `Email_Templates.js`) along with the updated handlers and authorization helper. Functions share the Apps Script project namespace.
+2. Confirm `Current_Roster` exists in the roster spreadsheet and column D contains the current authorized emails. Confirm `Automation_Tools!C18` is `Not Currently Authorized User` and is included in the C5:C flag-reason list.
+3. Use an **installable spreadsheet** form-submit trigger for `onFormSubmit`, owned by the account with roster access. This handler uses `e.range` and cannot use a Form-bound event. Scripted writes to K do not fire `onEdit`, so intake explicitly calls archival for unauthorized submissions.
+4. Intake writes `Authorization Pending` before reading membership. Ensure K accepts this status if it has data validation configured to reject other values. If roster/configuration access fails, check the failed trigger execution, fix access/configuration, and have staff verify the retained request against the live roster before setting `In Queue` or setting L to C18 and K to `Flagged`. The recovery sweep does not retry membership checks.
+5. Test an authorized email, an unlisted email, changed roster membership, denied roster access, and completed/ordinary flagged notifications in a spreadsheet copy. Confirm the authorization-specific contact appears in both HTML and plain-text emails only for C18 flags. Blank emails remain flagged for manual review and are skipped by recovery.
 
 ## Data publishing setup
 

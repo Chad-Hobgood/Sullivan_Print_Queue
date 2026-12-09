@@ -43,5 +43,9 @@ function authorizeScript() {
   // Opening it here requests the additional Google Sheets authorization.
   SpreadsheetApp.openById(DATA_PUBLISHING_TARGET_SPREADSHEET_ID).getName();
 
+  // Form intake reads the live authorization roster in a separate spreadsheet.
+  // The trigger owner must have at least viewer access to this spreadsheet.
+  SpreadsheetApp.openById(AUTHORIZED_USER_ROSTER_SPREADSHEET_ID).getName();
+
   Logger.log('Authorization function executed. Please check the permissions pop-up.');
 }

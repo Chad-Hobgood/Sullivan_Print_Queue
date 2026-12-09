@@ -18,7 +18,9 @@
 
 ## Testing and deployment limits
 
-This repository currently has no automated test harness, Apps Script manifest, or deployment script. The source files alone do not establish the installed triggers, authorization owner, spreadsheet ID, or timezone. Validate the Apps Script project configuration separately and test changes in a copy of the spreadsheet. Do not assume a local JavaScript runtime can faithfully emulate `SpreadsheetApp`, `MailApp`, `LockService`, or event objects.
+Run `node tests/queue-handling.test.js` for dependency-free JavaScript regression checks of roster membership, intake status/archival side effects, email content/HTML escaping, and failure handling. These checks use mocked Apps Script services, not a live spreadsheet.
+
+This repository has no Apps Script manifest or deployment script. The source files alone do not establish the installed triggers, authorization owner, or timezone. Validate the Apps Script project configuration separately and test changes in a copy of the spreadsheet. A local JavaScript runtime cannot faithfully emulate `SpreadsheetApp`, `MailApp`, `LockService`, or event objects.
 
 ## AI-assisted maintenance
 

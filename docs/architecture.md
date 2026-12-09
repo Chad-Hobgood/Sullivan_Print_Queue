@@ -6,10 +6,10 @@ This repository contains Google Apps Script JavaScript files. In Apps Script, th
 
 ## Request lifecycle
 
-1. A form response appears on the queue sheet (`Form_Responses`). `onFormSubmit(e)` writes printer lookup formulas to T and U and sets K to `In Queue`.
+1. A form response appears on the queue sheet (`Form_Responses`). Under a script lock, `onFormSubmit(e)` writes printer lookup formulas to T and U and reads the current external `Current_Roster` column D. Authorized email addresses enter `In Queue` in K. Other requests receive `Flagged` in K and the reason from `Automation_Tools!C18` in L, then go directly through archival and notification. Roster/configuration failures leave `Authorization Pending` for staff review; blank emails stay flagged without sending mail.
 2. A lab assistant changes status in K. `onEdit(e)` filters for edits on the configured queue sheet and status column.
 3. For `In Progress`, the handler normalizes the status label and sets the in-progress timestamp in V if it is empty.
-4. For `Completed` or `Flagged`, `archiveRowAndSendEmail(...)` appends the row to `Archive`, sets the completion timestamp in W, writes formulas in Z:AD, sends an email, and deletes the source row.
+4. For `Completed` or `Flagged`, `archiveRowAndSendEmail(...)` builds a notification, appends the row to `Archive`, sets the completion timestamp in W, writes formulas in Z:AD, sends HTML and plain-text email, and deletes the source row. All notifications share a layout; authorization flags include the graduate-assistant contact, other flags refer students to lab assistants, and completion emails explain pickup.
 5. `processAnyRemainingStatusItems()` is a scheduled recovery path for completed/flagged rows older than one minute. It uses a script lock and marks a candidate `Processing...` before attempting the archive operation.
 6. `cleanupEmptyQueueRows()` removes queue rows whose K status cell is blank.
 
@@ -23,12 +23,14 @@ The exact trigger types and installed trigger configuration are not stored in th
 
 ## Locks and failures
 
-`onEdit` and the recovery sweep use `LockService.getScriptLock()` to reduce concurrent modifications. The recovery path uses `tryLock(5000)`; if it cannot acquire the lock, it returns without processing. `onEdit` waits up to 30 seconds and logs caught errors. The archive function also catches and logs errors internally, so callers do not receive a thrown error when its internal work fails. Review these failure semantics when changing retry or notification behavior.
+`onFormSubmit`, `onEdit`, and the recovery sweep use `LockService.getScriptLock()` to reduce concurrent modifications. The recovery path uses `tryLock(5000)`; if it cannot acquire the lock, it returns without processing. Intake and `onEdit` wait up to 30 seconds; intake releases its lock and propagates roster/configuration failures, while `onEdit` logs caught errors. The archive function also catches and logs errors internally, so callers do not receive a thrown error when its internal work fails. Review these failure semantics when changing retry or notification behavior.
 
 ## Data flow sketch
 
 ```text
-Google Form -> Form_Responses -> onFormSubmit
+Google Form -> Form_Responses -> onFormSubmit -> live roster check
+                                  |             | unauthorized
+                                  |             +--> Archive + email
                                   |
                            assistant edits K
                                   v

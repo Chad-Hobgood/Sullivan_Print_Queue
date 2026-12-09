@@ -8,7 +8,8 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | --- | --- | --- |
 | `Form_Responses` | Queue handlers | Queue sheet configured by `QUEUE_SHEET_NAME`; row 1 is header; columns A, C, K, M, O, T:W are used by workflow code |
 | `Archive` | Archiving and reporting | Row 1 is header; A:V are copied/used for duplicate comparison; W receives the final archive time for completed or flagged requests; Z:AD receive duration formulas; reporting reads A, C, G, K, M, O, V, and W |
-| `Automation_Tools` | Assistant metrics and email | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C |
+| `Automation_Tools` | Intake, assistant metrics, and email | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C; C18 is the authorization rejection reason (`Not Currently Authorized User`) |
+| `Current_Roster` (separate spreadsheet) | Form intake authorization | Column D contains authorized email addresses; all used rows are read on each submission, without caching; blank addresses never match |
 | `Current Printer Information` | Form formulas and printer reporting | Printer data begins at A:C; A8 downward is the printer list for wear counts |
 | `Current_Filament_Inventory` | Inventory sorter | Row 7 is the header; rows 8 onward are records; column A is the ascending sort key; rows are sorted across the used columns together |
 | `Dashboard_Data_Link` | Reporting functions | Assistant table A:E; printer counts G:H; start/end-hour distribution J:L; top requestors N:Q; flag reason counts S:T; project-type totals V:Y; monthly requests AA onward; timing distributions AA:AK from row 16; timing summaries AQ:AT |
@@ -31,7 +32,7 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | A | Form submission timestamp; archive elapsed-time formulas use it |
 | C | Requester email |
 | G | Requested project type |
-| K | Queue status (`In Queue`, `In Progress`, `Completed`, `Flagged`, or `Processing...`) |
+| K | Queue status (`Authorization Pending`, `In Queue`, `In Progress`, `Completed`, `Flagged`, or `Processing...`) |
 | L | Flag reason |
 | M | Printer name; lookup/reporting input |
 | O | Assistant name for assistant metrics |
@@ -41,6 +42,13 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | Z:AD | Archive duration formulas |
 
 The archive function appends the queue row data as provided by its caller, then writes W and Z:AD. `onEdit(e)` writes V only when status becomes `In Progress`; it does not write V for a request directly changed to `Flagged`. Keep queue and archive row layouts compatible with this behavior.
+
+## Intake authorization and notifications
+
+- The roster spreadsheet ID is `1Dka0vN0agkMPPL1JIHRnJBXHtxX-r9wUc64YGornzdE`, configured in `Code/Queue Handling/Check_User_Authorization.js`. Its `Current_Roster` column D is compared against `Form_Responses` C using exact email matches after trimming and lowercasing. No email aliases are inferred.
+- A matching email enters `In Queue`. An unmatched or blank email receives `Flagged` in K and the current nonblank value of `Automation_Tools!C18` in L. Requests with an email address are immediately archived/notified; a blank address remains flagged for staff review.
+- While intake checks membership, K is `Authorization Pending`. Roster-access errors, a missing roster/tools sheet, or blank C18 leave that status intact and fail the trigger. These requests require staff review and are neither deleted by blank-status cleanup nor picked up by the final-status recovery sweep.
+- Completed and flagged emails have HTML and equivalent plain-text bodies. Flags matching the current C18 reason include `eng-vil-lab-gradasst@ncsu.edu` as the contact for suspected authorization errors. Other flag reasons come from C5:C, with a generic review message for unlisted reasons. All sheet text is escaped before insertion into HTML.
 
 ## Dashboard output ownership
 

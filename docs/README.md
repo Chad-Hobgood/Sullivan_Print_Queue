@@ -15,4 +15,4 @@ Each code directory has a README describing its responsibilities and risk-bearin
 
 ## Scope and confidence
 
-These notes were written from the source files in this repository. This repository does not include an Apps Script manifest, trigger export, spreadsheet schema export, test suite, or deployment instructions. Confirm actual sheet headers, triggers, permissions, and timezone in the live Apps Script/Sheets project before changing operational setup.
+These notes were written from the source files in this repository. This repository includes mocked queue regression tests, but no Apps Script manifest, trigger export, spreadsheet schema export, or deployment automation. Confirm actual sheet headers, triggers, permissions, and timezone in the live Apps Script/Sheets project before changing operational setup.

@@ -36,7 +36,10 @@ function processAnyRemainingStatusItems() {
       // AND it's been at least 1 minute since submission (or since the edit was likely made)
       if ((status === 'completed' || status === 'flagged') && (now - submissionTime > safetyBufferMs)) {
         const physicalRow = i + 1; //bc row indexing in the spreadsheet and logical are different
-        const recipient = rowData[2]; // Column C
+        const recipient = normalizeQueueEmail_(rowData[2]); // Column C
+        // A missing address needs staff review; do not append repeated archive
+        // copies while trying to send an email without a recipient.
+        if (!recipient) continue;
         
         // Final check: Is it still Completed/Flagged?
         const currentStatus = sheet.getRange(physicalRow, 11).getValue().toString().toLowerCase().trim();
