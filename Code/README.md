@@ -6,7 +6,8 @@ This directory contains Google Apps Script source, grouped by the work each func
 | --- | --- |
 | [`Queue Handling/`](Queue%20Handling/README.md) | Form intake, status edits, queue cleanup, recovery sweeper, archival, and email |
 | [`Archiving/`](Archiving/README.md) | Archive maintenance, including duplicate removal |
-| [`Logging/`](Logging/README.md) | Dashboard metrics and inventory sorting |
+| [`Logging/`](Logging/README.md) | Dashboard metrics and the reporting handler |
+| [`Queue_Utils/`](Queue_Utils/README.md) | Optional sheet maintenance and Automation_Tools edit controls, including inventory sorting |
 | [`Data_Publishing/`](Data_Publishing/README.md) | Publishes queue and filament data to Live View, and dashboard data to Print_Queue_Data |
 | [`0-Authorize_Script.js`](0-Authorize_Script.js) | Authorization helper for MailApp |
 

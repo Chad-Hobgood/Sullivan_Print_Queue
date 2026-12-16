@@ -1,6 +1,6 @@
 # Logging and reporting utilities
 
-These functions calculate dashboard tables or maintain the filament inventory order. Most read from `Archive` and write to `Dashboard_Data_Link`.
+These functions calculate dashboard tables. Most read from `Archive` and write to `Dashboard_Data_Link`.
 
 | Function | Source file | Output/behavior |
 | --- | --- | --- |
@@ -12,11 +12,10 @@ These functions calculate dashboard tables or maintain the filament inventory or
 | `updateFlagReasonCounts()` | `Flag_Reason_Counts.js` | Counts archived `Flagged` rows by current reason in S:T |
 | `updateProjectTypeCounts()` | `Project_Type_Counts.js` | Project-type totals in V:Y and August-July request counts in AA onward |
 | `updateTimeDelayAnalysis()` | `Time_Delay_Analysis.js` | Time-delay distributions in AA:AK from row 16 and completed-duration summaries in AQ:AT |
-| `sortCurrentFilamentInventory()` | `Sort_Current_Filament_Inventory.js` | Sorts full inventory rows from row 8 by column A; standalone utility |
 
 The logging handler stops and rethrows on the first error. Each dashboard writer refreshes only its own output block, so the writers do not depend on a particular order to preserve other dashboard data.
 
-The filament sorter is intentionally independent of `runLoggingUpdates()`. Sorting changes row order in `Current_Filament_Inventory`, while the dashboard handler has no need to perform that maintenance operation.
+The filament sorter lives in [`Queue_Utils/`](../Queue_Utils/README.md) and is independent of `runLoggingUpdates()`. Sorting changes row order in `Current_Filament_Inventory`, while the dashboard handler has no need to perform that maintenance operation.
 
 ## Time-delay analysis
 

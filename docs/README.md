@@ -11,7 +11,7 @@ This folder describes the current Apps Script codebase for maintainers, future l
 
 ## Directory guides
 
-Each code directory has a README describing its responsibilities and risk-bearing operations: [`Code/`](../Code/README.md), [`Archiving/`](../Code/Archiving/README.md), [`Logging/`](../Code/Logging/README.md), and [`Queue Handling/`](../Code/Queue%20Handling/README.md).
+Each code directory has a README describing its responsibilities and risk-bearing operations: [`Code/`](../Code/README.md), [`Archiving/`](../Code/Archiving/README.md), [`Logging/`](../Code/Logging/README.md), [`Queue_Utils/`](../Code/Queue_Utils/README.md), and [`Queue Handling/`](../Code/Queue%20Handling/README.md).
 
 ## Scope and confidence
 

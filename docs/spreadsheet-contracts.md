@@ -8,7 +8,7 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | --- | --- | --- |
 | `Form_Responses` | Queue handlers | Queue sheet configured by `QUEUE_SHEET_NAME`; row 1 is header; columns A, C, K, M, O, T:W are used by workflow code |
 | `Archive` | Archiving and reporting | Row 1 is header; A:V are copied/used for duplicate comparison; W receives the final archive time for completed or flagged requests; Z:AD receive duration formulas; reporting reads A, C, G, K, M, O, V, and W |
-| `Automation_Tools` | Intake, assistant metrics, and email | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C; C18 is the authorization rejection reason (`Not Currently Authorized User`) |
+| `Automation_Tools` | Intake, assistant metrics, email, and utility controls | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C; C18 is the authorization rejection reason (`Not Currently Authorized User`); G7 is the inventory sort dropdown (`ON`, `OFF`, `PROCESSING...`) |
 | `Current_Roster` (separate spreadsheet) | Form intake authorization | Column D contains authorized email addresses; all used rows are read on each submission, without caching; blank addresses never match |
 | `Current Printer Information` | Form formulas and printer reporting | Printer data begins at A:C; A8 downward is the printer list for wear counts |
 | `Current_Filament_Inventory` | Inventory sorter | Row 7 is the header; rows 8 onward are records; column A is the ascending sort key; rows are sorted across the used columns together |

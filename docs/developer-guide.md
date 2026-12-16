@@ -4,7 +4,8 @@
 
 - `Code/Queue Handling/`: request intake, status changes, recovery, cleanup, archive-and-email behavior.
 - `Code/Archiving/`: archive data maintenance.
-- `Code/Logging/`: dashboard writers, their sequential handler, and the filament inventory sorter.
+- `Code/Logging/`: dashboard writers and their sequential handler.
+- `Code/Queue_Utils/`: optional sheet maintenance and Automation_Tools controls, including the filament inventory sorter.
 - `Code/Data_Publishing/`: publishers for the separate `Live View` and `Print_Queue_Data` spreadsheets.
 - `docs/`: architecture, sheet contracts, operations, and this guide.
 
@@ -19,6 +20,8 @@
 ## Testing and deployment limits
 
 Run `node tests/queue-handling.test.js` for dependency-free JavaScript regression checks of roster membership, intake status/archival side effects, email content/HTML escaping, and failure handling. These checks use mocked Apps Script services, not a live spreadsheet.
+
+Run `node tests/queue-utils.test.js` for the G7 edit control, inventory sort boundaries, duplicate/stale events, independent locking, and failure cleanup. These checks also use mocked services.
 
 This repository has no Apps Script manifest or deployment script. The source files alone do not establish the installed triggers, authorization owner, or timezone. Validate the Apps Script project configuration separately and test changes in a copy of the spreadsheet. A local JavaScript runtime cannot faithfully emulate `SpreadsheetApp`, `MailApp`, `LockService`, or event objects.
 

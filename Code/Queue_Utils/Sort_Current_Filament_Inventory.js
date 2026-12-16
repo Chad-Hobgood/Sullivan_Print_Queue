@@ -4,15 +4,19 @@
  * Row 7 contains the header and is left in place. The complete data rows are
  * sorted together starting at row 8 so values in other columns stay with
  * their corresponding filament.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Spreadsheet} [spreadsheet] Event source;
+ *   defaults to the active spreadsheet for manual/scheduled calls.
  */
-function sortCurrentFilamentInventory() {
+function sortCurrentFilamentInventory(spreadsheet) {
   const startedAt = new Date();
   Logger.log(`[Filament Inventory Sort] Started at ${startedAt.toISOString()}.`);
 
   const sheetName = 'Current_Filament_Inventory';
   const headerRow = 7;
   const firstDataRow = headerRow + 1;
-  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+  const source = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = source.getSheetByName(sheetName);
 
   if (!sheet) {
     throw new Error(`Sheet not found: ${sheetName}`);

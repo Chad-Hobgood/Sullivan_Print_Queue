@@ -17,11 +17,13 @@ The exact trigger types and installed trigger configuration are not stored in th
 
 ## Reporting and utility functions
 
-`runLoggingUpdates()` runs five dashboard writers in sequence. Assistant totals, printer usage, hourly start/end counts, top requestors, and flag reason counts write to A:E, G:H, J:L, N:Q, and S:T respectively. Each writer refreshes only its own block. `sortCurrentFilamentInventory()` is a separate utility that sorts full inventory rows from row 8 onward by column A.
+`runLoggingUpdates()` runs seven dashboard writers in sequence. Each writer refreshes only its own block (see spreadsheet contracts). `sortCurrentFilamentInventory()` lives in `Code/Queue_Utils` and sorts full inventory rows from row 8 onward by column A. A separate installable edit handler, `onAutomationToolsEdit(e)`, runs it when a user changes `Automation_Tools!G7` to `ON`, showing `PROCESSING...` while running and resetting to `OFF` afterward.
 
 `removeDuplicateArchiveRows()` is a separate archive maintenance function. It removes duplicate rows using A:V as the comparison key.
 
 ## Locks and failures
+
+The Automation_Tools handler uses a separate document lock with `tryLock(0)` and never acquires the queue's script lock. Duplicate utility executions return immediately; the live G7 value is rechecked after acquiring the lock. Utility errors reset G7 to `OFF`, release the lock, and propagate to trigger Executions. This isolates optional maintenance from queue locking; Apps Script has no configurable execution priority. An interrupted execution can leave the processing label; confirm it has ended before resetting G7 manually.
 
 `onFormSubmit`, `onEdit`, and the recovery sweep use `LockService.getScriptLock()` to reduce concurrent modifications. The recovery path uses `tryLock(5000)`; if it cannot acquire the lock, it returns without processing. Intake and `onEdit` wait up to 30 seconds; intake releases its lock and propagates roster/configuration failures, while `onEdit` logs caught errors. The archive function also catches and logs errors internally, so callers do not receive a thrown error when its internal work fails. Review these failure semantics when changing retry or notification behavior.
 

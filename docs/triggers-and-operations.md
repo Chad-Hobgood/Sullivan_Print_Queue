@@ -9,10 +9,11 @@ The source contains event handler functions and utilities, but trigger definitio
 | `authorizeScript()` | Manual, once per account as needed | Requests email/Sheets authorization and verifies access to the publishing target and authorization roster |
 | `onFormSubmit(e)` | Installable spreadsheet form submit event with event object | Sets formulas; checks live roster membership; queues authorized submissions or flags, archives, and emails unauthorized submissions |
 | `onEdit(e)` | Queue edit event with event object | Stamps V when a row enters `In Progress`; archives completed/flagged rows, stamps W, and emails requester |
+| `onAutomationToolsEdit(e)` | Separate installable spreadsheet edit event | Responds only to a single-cell edit of `Automation_Tools!G7` to `ON`; shows `PROCESSING...`, sorts inventory, resets to `OFF` |
 | `processAnyRemainingStatusItems()` | Time-driven recovery schedule | Processes eligible completed/flagged rows older than one minute |
 | `cleanupEmptyQueueRows()` | Time-driven cleanup schedule | Deletes rows with blank status in K |
 | `runLoggingUpdates()` | Manual or one time-driven schedule | Rebuilds reporting blocks; stops at the first thrown failure |
-| `sortCurrentFilamentInventory()` | Manual or separately scheduled utility | Reorders inventory records from row 8 by column A |
+| `sortCurrentFilamentInventory()` | Called by `onAutomationToolsEdit`, manual, or separately scheduled utility | Reorders inventory records from row 8 by column A |
 | `removeDuplicateArchiveRows()` | Manual or separately scheduled maintenance | Removes duplicate Archive rows using A:V |
 | `publishLiveQueueView()` | Installable time-driven trigger, every minute | Replaces target `Live View` A:B with `Form_Responses` D:K projection |
 | `publishStudentFilamentInventory()` | Installable daily time-driven trigger | Replaces target `Live View` D13 downward with qualifying filament names |
@@ -25,6 +26,18 @@ The source contains event handler functions and utilities, but trigger definitio
 3. Confirm `QUEUE_SHEET_NAME` and all sheet names/columns against the live spreadsheet.
 4. Confirm schedules and timezone in Apps Script. The source does not specify a timezone or exact schedule.
 5. Test row movement, email behavior, and cleanup against a spreadsheet copy before activating operational triggers.
+
+## Filament sort control setup
+
+1. In the spreadsheet's bound Apps Script project (**Extensions > Apps Script**), deploy `Code/Queue_Utils/Sort_Current_Filament_Inventory.js` and `Code/Queue_Utils/On_Automation_Tools_Edit.js`. Replace/remove the old Logging sorter file; keep exactly one definition of `sortCurrentFilamentInventory`. Apps Script editor file names may omit the directory prefix.
+2. Confirm `Automation_Tools!G7` has dropdown values `ON`, `OFF`, and `PROCESSING...` (three periods). Set its initial value to `OFF`. Confirm the inventory header is on row 7 and data begins on row 8.
+3. Open **Triggers** (clock icon) > **Add Trigger**. Select function **onAutomationToolsEdit**, deployment **Head**, event source **From spreadsheet**, event type **On edit**. Save and complete authorization as the automation owner. Add only one trigger for this function; retain existing queue and reporting triggers.
+4. Test by selecting `ON` in G7 itself. It should show `PROCESSING...`, alphabetize complete inventory rows by column A, then return to `OFF`. Empty inventory also returns to `OFF`. The handler requires an edit event; do not run it directly from the editor. Script/API writes and bulk pastes do not request a sort.
+5. Check **Executions** for failures. The handler resets to `OFF` on ordinary errors; correct the cause and select `ON` to retry. If an interrupted execution leaves `PROCESSING...`, verify it has ended before selecting `OFF`, then `ON`.
+
+The utility runs independently of queue status processing and logging, using a nonwaiting document lock instead of the queue's script lock. Duplicate utility executions return immediately; if G7 remains `ON` after the active utility finishes, toggle `OFF`, then `ON` to retry. There is no background retry schedule or Apps Script priority setting.
+
+Google's [installable trigger guide](https://developers.google.com/apps-script/guides/triggers/installable) describes the event setup and confirms that script writes do not fire edit triggers. See also [LockService](https://developers.google.com/apps-script/reference/lock/lock-service) for the document/script lock scopes.
 
 ## Form authorization setup and review
 
