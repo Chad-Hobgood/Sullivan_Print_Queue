@@ -1,4 +1,5 @@
-/** Run with Node: node tests/queue-utils.test.js. No external dependencies. */
+/** Run alone with node --test tests/queue-utils.test.js, or through run-tests.js. */
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -143,8 +144,6 @@ const tests = {
   },
 };
 
-for (const [name, test] of Object.entries(tests)) {
-  test();
-  console.log('PASS ' + name);
+for (const [name, run] of Object.entries(tests)) {
+  test(name, run);
 }
-console.log(`${Object.keys(tests).length} queue utility tests passed.`);

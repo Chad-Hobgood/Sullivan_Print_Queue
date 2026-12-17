@@ -8,7 +8,19 @@ Google Apps Script automation for the Sullivan space's print request queue, arch
 - [Spreadsheet sheet and column contracts](docs/spreadsheet-contracts.md)
 - [Triggers and operations](docs/triggers-and-operations.md)
 - [Developer guide](docs/developer-guide.md)
+- [Local tests and test-handler maintenance](tests/README.md)
 - [Code directory guide](Code/README.md)
+
+## Local development
+
+Node.js 22 or newer runs the dependency-free regression suite. Production remains Google Apps Script.
+
+```powershell
+npm.cmd test
+npm.cmd run test:watch
+```
+
+Use `npm.cmd` in Windows PowerShell if its execution policy blocks `npm.ps1`; other shells can use `npm test` and `npm run test:watch`. No package installation is needed. The central handler, `tests/run-tests.js`, automatically discovers new test suites. Watch mode reruns the suite when source or tests change; stop it with Ctrl+C. See the [testing guide](tests/README.md) for coverage, maintenance, and Apps Script validation limits.
 
 ## Important operational notes
 

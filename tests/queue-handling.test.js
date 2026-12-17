@@ -1,12 +1,8 @@
-/** Run with Node: node tests/queue-handling.test.js. No external dependencies. */
+/** Run alone with node --test tests/queue-handling.test.js, or through run-tests.js. */
+const { test } = require('node:test');
 function runQueueHandlingTests(sources) {
-  const results = [];
   const check = (condition, message) => {
     if (!condition) throw new Error(message);
-  };
-  const test = (name, run) => {
-    run();
-    results.push(name);
   };
   const unauthorizedReason = 'Not Currently Authorized User';
   const contact = 'eng-vil-lab-gradasst@ncsu.edu';
@@ -209,7 +205,6 @@ function runQueueHandlingTests(sources) {
     f.submit();
     check(f.row[10] === 'Flagged' && !f.state.deleted.length && !f.state.locked, 'Failed email deleted request or held lock');
   });
-  return results;
 }
 
 if (typeof module !== 'undefined' && require.main === module) {
@@ -219,7 +214,5 @@ if (typeof module !== 'undefined' && require.main === module) {
   const sources = Object.fromEntries(fs.readdirSync(directory)
     .filter(name => name.endsWith('.js'))
     .map(name => [name, fs.readFileSync(path.join(directory, name), 'utf8')]));
-  const results = runQueueHandlingTests(sources);
-  results.forEach(name => console.log('PASS ' + name));
-  console.log(`${results.length} tests passed`);
+  runQueueHandlingTests(sources);
 }

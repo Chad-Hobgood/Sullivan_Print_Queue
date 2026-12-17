@@ -1,0 +1,14 @@
+{
+  "name": "sullivan-print-queue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local regression tests for the Sullivan Print Queue Google Apps Script project",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node tests/run-tests.js",
+    "test:watch": "node tests/run-tests.js --watch"
+  }
+}

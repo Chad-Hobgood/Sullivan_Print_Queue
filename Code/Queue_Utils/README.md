@@ -14,3 +14,5 @@ Only G7 single-cell edits are accepted. Other cells, sheets, bulk pastes, and sc
 This is low-priority maintenance by isolation: it uses a nonwaiting document lock, never acquires the queue's script lock, and performs one native range sort. It does not join `onEdit(e)` or `runLoggingUpdates()`. Apps Script does not provide execution priority; this design avoids making queue handlers wait for the sort's lock.
 
 See [trigger setup](../../docs/triggers-and-operations.md#filament-sort-control-setup). Deploy both utility files and remove the old Logging copy of the sorter so only one function definition remains.
+
+Local regression checks cover the edit control and direct sorter calls, including range boundaries, empty inventory, stale events, locking, and failure cleanup. Run `npm.cmd test` from the repository root; see the [test handler guide](../../tests/README.md) for watch mode and maintenance.
