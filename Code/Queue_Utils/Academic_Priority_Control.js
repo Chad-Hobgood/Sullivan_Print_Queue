@@ -6,7 +6,7 @@
  * Unlike the independent G7 inventory utility, this module moves queue rows and
  * must share the script lock used by intake, status edits, and recovery.
  */
-const ACADEMIC_PRIORITY_POLICY_VERSION = '2';
+const ACADEMIC_PRIORITY_POLICY_VERSION = '3';
 const ACADEMIC_PRIORITY_SPREADSHEET_KEY = 'ACADEMIC_PRIORITY_SPREADSHEET_ID';
 
 /** Routes edits of G5/I5 to the controller; other sheets/cells/events are ignored. */
@@ -96,7 +96,12 @@ function updateAcademicPriority_(spreadsheet, change) {
       throw new Error('Academic priority state is invalid; investigate script properties before restarting.');
     }
     const previousDeadline = state.expiresAt;
-    const save = () => properties.setProperty(key, JSON.stringify(state));
+    const save = () => {
+      // An OFF period has no pending shutoff. Apply this invariant on every
+      // save, including interrupted sweeps and older disabled state on upgrade.
+      if (!state.enabled) state.expiresAt = null;
+      properties.setProperty(key, JSON.stringify(state));
+    };
     const notice = message => {
       const entry = `${new Date().toISOString()} | ${message}`;
       state.pending.push(entry);
@@ -234,7 +239,7 @@ function updateAcademicPriority_(spreadsheet, change) {
   }
 }
 
-/** Renders owned controls only; I5 retains the last scheduled shutoff even when OFF. */
+/** Renders owned controls only; I5 is blank whenever priority is OFF. */
 function renderAcademicPriority_(tools, state, writeControl = true) {
   const control = tools.getRange('G5');
   const desired = state.enabled ? 'ON' : 'OFF';
@@ -244,9 +249,9 @@ function renderAcademicPriority_(tools, state, writeControl = true) {
   deadline.setValue(state.expiresAt === null ? '' : new Date(state.expiresAt)).setNumberFormat('yyyy-mm-dd hh:mm:ss');
   deadline.setNote('Scheduled automatic shutoff for Academic/Club Project priority. Displayed in the spreadsheet timezone.\n' +
     'Read-only display: edit G5 to OFF, then ON to start a new six-month period.\n' +
-    (state.expiresAt === null ? 'No enabled period has been scheduled.'
-      : state.stoppedAt === null ? 'The sweep stops at this deadline; no automatic reactivation.'
-        : 'Actually stopped at ' + new Date(state.stoppedAt).toISOString() + '; last scheduled shutoff retained.'));
+    (state.enabled ? 'The sweep stops at this deadline; no automatic reactivation.'
+      : 'Priority is OFF; no automatic shutoff is scheduled.' +
+        (state.stoppedAt === null ? '' : '\nActually stopped at ' + new Date(state.stoppedAt).toISOString() + '.')));
 }
 
 /** Short user-facing notes explain priority, recurrence, expiration, and current errors. */
@@ -255,7 +260,7 @@ function getAcademicPriorityNote_(state) {
     'While ON, complete queue rows are reordered every minute: Academic/Club Project first, FIFO by submission A within each group.\n' +
     'The dropdown\'s PROCESSING label is temporary; the control returns to ON. Blank-status intake rows defer sorting.\n' +
     'Large queues continue next minute after a 20-second movement budget.\n' +
-    'Automatic OFF after six calendar months; scheduled shutoff is in I5. OFF stops future moves and keeps the current order.\n' +
+    'Automatic OFF after six calendar months; scheduled shutoff is in I5 while ON. OFF clears I5, stops future moves, and keeps the current order.\n' +
     'Changes are emailed to the account running the trigger.\n' +
     (state.lastError ? 'Last sweep error: ' + state.lastError + '\n' : '') +
     (state.pending.length ? 'Pending email changes: ' + state.pending.length : '');

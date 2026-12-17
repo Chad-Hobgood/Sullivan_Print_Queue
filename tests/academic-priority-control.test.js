@@ -90,14 +90,15 @@ test('scheduled shutoff disables priority at the deadline and never reactivates 
   f.sweep();
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
-  assert.equal(f.state.deadline.getTime(), deadline);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.equal(f.state.sortCalls, 1);
   assert.equal(f.state.sent.length, 2);
   assert.match(f.state.sent[1].body, /Automatically turned OFF/);
   assert.equal(f.stored().stoppedAt, deadline);
 });
 
-test('manual OFF preserves the scheduled timestamp, and a later ON starts a fresh six-month period', () => {
+test('manual OFF clears the scheduled timestamp, and a later ON starts a fresh six-month period', () => {
   const f = academicPriorityFixture();
   f.edit('ON');
   const original = f.stored().expiresAt;
@@ -105,11 +106,15 @@ test('manual OFF preserves the scheduled timestamp, and a later ON starts a fres
   f.edit('OFF');
   f.sweep();
   assert.equal(f.state.control, 'OFF');
-  assert.equal(f.state.deadline.getTime(), original);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.equal(f.state.sortCalls, 1);
   assert.match(f.state.sent[1].body, /Turned OFF/);
+  assert.match(f.state.sent[1].body, /Scheduled shutoff: Not scheduled/);
+  assert.match(f.state.notes.I5, /Actually stopped at/);
   f.edit('ON');
   assert.ok(f.stored().expiresAt > original);
+  assert.equal(f.state.deadline.getTime(), f.stored().expiresAt);
   assert.equal(f.state.sent.length, 3);
 });
 
@@ -152,11 +157,11 @@ test('stale ON edit cannot override a newer OFF control value', () => {
 test('OFF edit events stop priority even when a sweep already restored live G5 to ON', () => {
   const f = academicPriorityFixture();
   f.edit('ON');
-  const deadline = f.stored().expiresAt;
   f.api.onAcademicPriorityEdit({ range: f.tools.getRange('G5'), value: 'OFF', oldValue: 'ON' });
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
-  assert.equal(f.stored().expiresAt, deadline);
+  assert.equal(f.stored().expiresAt, null);
+  assert.equal(f.state.deadline, '');
   assert.equal(f.state.sortCalls, 1);
   assert.match(f.state.sent[1].body, /Turned OFF/);
   assert.equal(f.state.locked, false);
@@ -168,6 +173,8 @@ test('OFF selected during initial control rendering is preserved before queue mo
   f.edit('ON');
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.equal(f.state.sortCalls, 0);
   assert.match(f.state.sent[0].body, /Turned OFF by a control edit before the sweep/);
   assert.equal(f.state.locked, false);
@@ -208,6 +215,8 @@ test('scripted control or deadline changes are reconciled and emailed by the nex
   f.state.control = 'OFF';
   f.sweep();
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.match(f.state.sent[2].body, /Turned OFF/);
 });
 
@@ -217,6 +226,7 @@ test('invalid G5 values disable sorting and notify the owner', () => {
   f.edit('unexpected');
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
   assert.equal(f.state.sortCalls, 1);
   assert.match(f.state.sent[1].body, /Invalid G5/);
 });
@@ -239,6 +249,8 @@ test('OFF entered during movement cancels further work and is not overwritten by
   assert.equal(f.state.canContinue, false);
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.match(f.state.sent[0].body, /control edit during the sweep/);
   assert.equal(f.state.locked, false);
 });
@@ -250,6 +262,8 @@ test('expiry during movement cancels further work and resets G5 to OFF', () => {
   assert.equal(f.state.canContinue, false);
   assert.equal(f.state.control, 'OFF');
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   assert.match(f.state.sent[0].body, /scheduled shutoff/);
 });
 
@@ -302,6 +316,8 @@ test('mail failures retain pending notices for retry even after priority is OFF'
   assert.match(f.state.notes.G5, /Email delivery pending/);
   assert.throws(() => f.edit('OFF'), /Mail unavailable/);
   assert.equal(f.stored().enabled, false);
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
   f.state.mailError = false;
   f.sweep();
   assert.equal(f.state.control, 'OFF');
@@ -328,7 +344,28 @@ test('policy version changes send a configuration notice without renewing the de
   f.state.props['ACADEMIC_PRIORITY_STATE_fixture-workbook'] = JSON.stringify(previous);
   f.sweep();
   assert.equal(f.stored().expiresAt, previous.expiresAt);
-  assert.match(f.state.sent[1].body, /Policy changed from old to 2/);
+  assert.match(f.state.sent[1].body, /Policy changed from old to 3/);
+});
+
+test('upgrading an already disabled period clears its legacy deadline without repeated correction mail', () => {
+  const f = academicPriorityFixture();
+  f.edit('ON');
+  const legacy = f.stored();
+  legacy.enabled = false;
+  legacy.stoppedAt = f.state.now;
+  legacy.version = '2';
+  f.state.props['ACADEMIC_PRIORITY_STATE_fixture-workbook'] = JSON.stringify(legacy);
+  f.state.control = 'OFF';
+  f.sweep();
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.stored().expiresAt, null);
+  assert.equal(f.stored().stoppedAt, legacy.stoppedAt);
+  assert.equal(f.state.sortCalls, 1);
+  assert.equal(f.state.sent.length, 2);
+  assert.match(f.state.sent[1].body, /Scheduled shutoff: Not scheduled/);
+  f.sweep();
+  assert.equal(f.state.deadline, '');
+  assert.equal(f.state.sent.length, 2);
 });
 
 test('missing sheets fail clearly and always release an acquired queue lock', () => {

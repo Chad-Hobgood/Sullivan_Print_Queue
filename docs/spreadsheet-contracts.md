@@ -49,7 +49,7 @@ The archive function appends the queue row data as provided by its caller, then 
 
 While G5 is enabled, complete physical rows below header row 1 are moved so column G matching `Academic/Club Project` (trimmed, case-insensitive) comes first, then all other project types. Within each group, valid Date values in A determine FIFO, with current order breaking equal timestamps. All nonblank-status rows participate, including in-progress/final-status rows still present; the utility does not change their workflow state. Any blank K defers the queue; invalid A aborts before movement.
 
-I5 is the scheduled six-calendar-month shutoff display; it is restored from script properties after edits, and retains the last scheduled time while OFF. Actual stop time is recorded in its note. Properties also retain enabled state, policy version, errors, and pending notices. See [controls and setup](academic-priority.md). OFF stops subsequent movement without restoring global FIFO.
+I5 displays the scheduled six-calendar-month shutoff while ON; edits are restored from script properties. OFF clears I5 and the stored deadline, including after automatic expiration. Actual stop time remains in I5's note. Properties also retain enabled state, policy version, errors, and pending notices. See [controls and setup](academic-priority.md). OFF stops subsequent movement without restoring global FIFO; re-enabling creates a fresh deadline.
 
 ## Intake authorization and notifications
 

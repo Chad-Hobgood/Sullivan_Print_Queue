@@ -12,7 +12,7 @@ Queue utilities and sheet maintenance live here, separate from request intake an
 
 ## Academic priority: G5 and I5
 
-G5 stays `ON` between sweeps and temporarily shows the exact processing label allowed by its dropdown, with no fixed period count. I5 displays the scheduled automatic shutoff. This utility moves queue rows, so it uses the queue's **script lock**, with no wait for scheduled runs. OFF edit events take precedence over a background ON reset. See the focused [academic priority guide](../../docs/academic-priority.md) for setup, notifications, dropdown-error recovery, and queue coordination.
+G5 stays `ON` between sweeps and temporarily shows the exact processing label allowed by its dropdown, with no fixed period count. I5 displays the scheduled automatic shutoff while ON and clears when OFF. This utility moves queue rows, so it uses the queue's **script lock**, with no wait for scheduled runs. OFF edit events take precedence over a background ON reset. See the focused [academic priority guide](../../docs/academic-priority.md) for setup, notifications, dropdown-error recovery, and queue coordination.
 
 ## Inventory sorting: G7
 
