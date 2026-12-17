@@ -4,7 +4,7 @@ These functions calculate dashboard tables. Most read from `Archive` and write t
 
 | Function | Source file | Output/behavior |
 | --- | --- | --- |
-| `runLoggingUpdates()` | `Run_Logging_Updates.js` | Runs the seven dashboard writers sequentially with per-step logs |
+| `runLoggingUpdates()` | `Logging_Handler.js` | Runs the seven dashboard writers sequentially with per-step logs |
 | `updateAssistantMetrics()` | `Lab-Assistant-Leaderboard.js` | Assistant totals in `Dashboard_Data_Link` A:E; refreshes only A:E |
 | `Printer_wear_leveling()` | `Printer_Wear_Leveling.js` | Printer counts in G:H |
 | `Request_and_Completion_Distribution()` | `Request_And_Completion_Distribution` | Hourly request start/end counts in J:L |
@@ -15,7 +15,7 @@ These functions calculate dashboard tables. Most read from `Archive` and write t
 
 The logging handler stops and rethrows on the first error. Each dashboard writer refreshes only its own output block, so the writers do not depend on a particular order to preserve other dashboard data.
 
-The table lists writer execution order after the handler row. Empty-input handling differs: printer/hourly distribution can retain prior output; assistant/top-ten reads assume populated inputs. Timing clears at least 100 rows from row 16 and assumes enough row capacity. See the [review](../../docs/code-hygiene-review.md#medium-priority-strengthen-reporting-and-input-behavior) for deferred boundary/failure fixes.
+The table lists writer execution order after the handler row. Empty-input handling differs: printer/hourly distribution can retain prior output; assistant/top-ten reads assume populated inputs. Timing clears at least 100 rows from row 16 and assumes enough row capacity. These boundary/failure behaviors still require follow-up verification.
 
 The filament sorter lives in [`Queue_Utils/`](../Queue_Utils/README.md) and is independent of `runLoggingUpdates()`. Sorting changes row order in `Current_Filament_Inventory`, while the dashboard handler has no need to perform that maintenance operation.
 

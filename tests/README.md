@@ -51,6 +51,9 @@ Keep helper modules in `helpers/` without a `.test.js` suffix. `helpers/apps-scr
 | `maintenance.test.js` | Bottom-to-top blank-status deletion, preservation of pending requests, native A:V deduplication key, missing/header-only sheets |
 | `logging.test.js` | Seven-writer order, stop/report on failure, August-July academic year, project-type normalization |
 | `source-loading.test.js` | Every source parses individually and loads in one shared project namespace, including `Request_And_Completion_Distribution` without an extension |
+| `academic-priority-order.test.js` | Priority grouping, submission FIFO/ties, complete native row movement, metadata retention, empty/incomplete inputs, cancellation, varied permutations |
+| `academic-priority-control.test.js` | Persistent G5 state, six-month I5 display/expiry, dropdown validation/period counts, OFF/reset races, effective-owner notices/retries, errors/recovery, and incoming-row integration |
+| `academic-priority-setup.test.js` | Dropdown preflight, owner trigger installation/deduplication, unrelated-trigger preservation, repeated setup, prerequisites, and enabled-period retention |
 
 ## Limits
 

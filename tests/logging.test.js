@@ -11,7 +11,7 @@ function logging(failure) {
     state.calls.push(name);
     if (name === failure) throw new Error('Report unavailable');
   }]));
-  const api = loadAppsScript(['Logging/Run_Logging_Updates.js'], ['runLoggingUpdates'], {
+  const api = loadAppsScript(['Logging/Logging_Handler.js'], ['runLoggingUpdates'], {
     ...globals, Logger: { log: message => state.logs.push(message) },
     console: { error: message => state.errors.push(message) },
   });

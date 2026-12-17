@@ -8,7 +8,7 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | --- | --- | --- |
 | `Form_Responses` | Queue handlers | Queue sheet configured by `QUEUE_SHEET_NAME`; row 1 is header; columns A, C, K, M, O, T:W are used by workflow code |
 | `Archive` | Archiving and reporting | Row 1 is header; full queue snapshots are appended; A:V is the duplicate key; W receives finalization time; Z:AD receive duration formulas; reporting reads A, C, G, K, M, O, V, and W |
-| `Automation_Tools` | Intake, assistant metrics, email, and utility controls | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C; C18 is the authorization rejection reason (`Not Currently Authorized User`); G7 is the inventory sort dropdown (`ON`, `OFF`, `PROCESSING...`) |
+| `Automation_Tools` | Intake, reporting, email, and utility controls | Assistant names A5 down; project types B5 down; reasons C5 down; C18 authorization reason; G5 academic priority (`ON`, `OFF`, configured `PROCESSING` label); I5 scheduled priority shutoff; G7 inventory sort (`ON`, `OFF`, `PROCESSING...`) |
 | `Current_Roster` (separate spreadsheet) | Form intake authorization | Column D contains authorized email addresses; all used rows are read on each submission, without caching; blank addresses never match |
 | `Current Printer Information` | Form formulas and printer reporting | Printer data begins at A:C; A8 downward is the printer list for wear counts |
 | `Current_Filament_Inventory` | Sorter and student inventory publisher | Row 7 is the header; rows 8 onward are records; A is name/sort key, B stock, D notes; sorting moves all used columns together |
@@ -45,6 +45,12 @@ Publishers clear before writing and do not provide transactional replacement or 
 
 The archive function appends the queue row data as provided by its caller, then writes W and Z:AD. `onEdit(e)` writes V only when status becomes `In Progress`; it does not write V for a request directly changed to `Flagged`. Keep queue and archive row layouts compatible with this behavior.
 
+## Academic priority contract
+
+While G5 is enabled, complete physical rows below header row 1 are moved so column G matching `Academic/Club Project` (trimmed, case-insensitive) comes first, then all other project types. Within each group, valid Date values in A determine FIFO, with current order breaking equal timestamps. All nonblank-status rows participate, including in-progress/final-status rows still present; the utility does not change their workflow state. Any blank K defers the queue; invalid A aborts before movement.
+
+I5 is the scheduled six-calendar-month shutoff display; it is restored from script properties after edits, and retains the last scheduled time while OFF. Actual stop time is recorded in its note. Properties also retain enabled state, policy version, errors, and pending notices. See [controls and setup](academic-priority.md). OFF stops subsequent movement without restoring global FIFO.
+
 ## Intake authorization and notifications
 
 - The roster spreadsheet ID is `1Dka0vN0agkMPPL1JIHRnJBXHtxX-r9wUc64YGornzdE`, configured in `Code/Queue Handling/Check_User_Authorization.js`. Its `Current_Roster` column D is compared against `Form_Responses` C using exact email matches after trimming and lowercasing. No email aliases are inferred.
@@ -77,6 +83,7 @@ Flag reasons retain nonempty configuration entries, including duplicates, and ma
 - `removeDuplicateArchiveRows()` deletes rows considered duplicates across A:V.
 - `archiveRowAndSendEmail()` appends to Archive, sends an email, and deletes the source queue row.
 - `sortCurrentFilamentInventory()` reorders rows 8 onward using A as the key. It does not delete rows, but any separate references that depend on fixed row positions should be reviewed.
+- `runAcademicPrioritySweep()` moves complete queue rows under the queue script lock; it leaves the header fixed. Delayed event row coordinates and unlocked maintenance/publishing still require coordination.
 
 Use a copy of the spreadsheet to validate changes to row operations.
 

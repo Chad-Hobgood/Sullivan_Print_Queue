@@ -8,7 +8,7 @@ Google Apps Script automation for the Sullivan space's print request queue, arch
 - [Spreadsheet sheet and column contracts](docs/spreadsheet-contracts.md)
 - [Triggers and operations](docs/triggers-and-operations.md)
 - [Developer guide](docs/developer-guide.md)
-- [Code hygiene and best-practices review](docs/code-hygiene-review.md)
+- [Academic/Club Project priority control](docs/academic-priority.md)
 - [Local tests and test-handler maintenance](tests/README.md)
 - [Code directory guide](Code/README.md)
 
@@ -31,5 +31,6 @@ Use `npm.cmd` in Windows PowerShell if its execution policy blocks `npm.ps1`; ot
 - `updateAssistantMetrics()` refreshes only its `Dashboard_Data_Link` A:E output block; the other dashboard data is preserved.
 - `sortCurrentFilamentInventory()` sorts complete inventory rows from row 8 onward by column A and preserves the row 7 header.
 - `Code/Queue_Utils/` contains optional maintenance tools. Its separate `onAutomationToolsEdit` trigger runs the inventory sorter when `Automation_Tools!G7` is set to `ON`; see [setup instructions](docs/triggers-and-operations.md#filament-sort-control-setup).
+- `Automation_Tools!G5` enables recurring Academic/Club Project priority with FIFO within each group. I5 shows the automatic shutoff six months after activation; see [setup and notifications](docs/academic-priority.md).
 
 These behaviors are described in more detail in the docs. Executable source and live Apps Script configuration determine deployed behavior; comments describe intent and assumptions.

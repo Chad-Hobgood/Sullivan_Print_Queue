@@ -10,8 +10,8 @@ This folder describes the current Apps Script codebase for maintainers, future l
 - [Developer guide](developer-guide.md): where to make changes, how to review them, and documentation expectations.
 - [Local tests](../tests/README.md): Node setup, the central test handler and watch mode, current coverage, and test maintenance expectations.
 - [Test catalog](../tests/TEST_CATALOG.md): every individual test, its purpose, and how to interpret success or failure.
-- [Code hygiene review](code-hygiene-review.md): current alignment with best practices, prioritized findings, LLM-assisted maintenance, and remaining documentation needs.
-- [Project classification and best practices](sullivan_print_queue_project_classification_best_practices.md): supplied evaluation framework and proposed improvements; see the review for current implementation status and qualifications.
+- [Academic priority](academic-priority.md): G5 continuous priority sweeps, FIFO ordering, six-month shutdown, I5 timestamp, notifications, and setup.
+- [Project classification and best practices](sullivan_print_queue_project_classification_best_practices.md): supplied evaluation framework and proposed improvements; consult source and current contracts for implemented behavior.
 
 ## Directory guides
 

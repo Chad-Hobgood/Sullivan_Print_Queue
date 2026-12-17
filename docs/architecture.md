@@ -13,7 +13,7 @@ This repository contains Google Apps Script JavaScript files. In Apps Script, th
 5. `processAnyRemainingStatusItems()` recovers final-status rows more than one minute after submission A, with a nonblank recipient. It uses a script lock and marks a candidate `Processing...` before archival; it does not retry pending authorization or existing processing rows.
 6. `cleanupEmptyQueueRows()` removes queue rows whose K status is blank after trimming, regardless of other data, without taking the queue lock.
 
-The code preserves spreadsheet row order for display but does not enforce FIFO dispatch or a complete transition state machine. Lab assistants can finalize any eligible row.
+With the optional G5 academic priority control enabled, a one-minute sweep reorders complete rows: Academic/Club Project first, then other projects, FIFO by submission A within each group. Outside that mode, row order is left to the existing workflow. Lab assistants can finalize any eligible row; there is no enforced dispatch selection or complete transition state machine.
 
 The exact trigger types and installed trigger configuration are not stored in this repository. See [triggers and operations](triggers-and-operations.md).
 
@@ -23,9 +23,11 @@ The exact trigger types and installed trigger configuration are not stored in th
 
 `removeDuplicateArchiveRows()` separately removes matching Archive rows using A:V as the comparison key. It does not use the archive writers' script lock.
 
+The separate G5 utility persists an enabled period and notification outbox in script properties, displays its six-month scheduled shutoff in I5, and emails the effective running account about changes. It uses the dropdown's exact processing label and returns to ON between passes, until OFF/expiry; OFF edit events override a background reset. See [academic priority](academic-priority.md).
+
 ## Locks and failures
 
-The Automation_Tools handler uses a separate document lock with `tryLock(0)` and never acquires the queue's script lock. Duplicate utility executions return immediately; the live G7 value is rechecked after acquiring the lock. Utility errors reset G7 to `OFF`, release the lock, and propagate to trigger Executions. This isolates optional maintenance from queue locking; Apps Script has no configurable execution priority. An interrupted execution can leave the processing label; confirm it has ended before resetting G7 manually.
+The G7 inventory handler uses a separate document lock with `tryLock(0)` and never acquires the queue's script lock. It rechecks G7 after locking, resets to OFF after ordinary errors, and propagates failures. The G5 priority sweep instead shares the queue script lock because it moves queue rows; scheduled passes skip a busy lock and defer queues containing blank statuses. This does not protect delayed edit-event coordinates or functions that do not use the same lock. Apps Script has no configurable execution priority.
 
 `onFormSubmit`, `onEdit`, and the recovery sweep use `LockService.getScriptLock()` to reduce concurrent modifications. The recovery path uses `tryLock(5000)`; if it cannot acquire the lock, it returns without processing. Intake and `onEdit` wait up to 30 seconds; intake releases its lock and propagates roster/configuration failures, while `onEdit` logs caught errors. The archive function also catches and logs errors internally, so callers do not receive a thrown error when its internal work fails. Review these failure semantics when changing retry or notification behavior.
 

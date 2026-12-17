@@ -1,6 +1,6 @@
 # Triggers and operations
 
-The source contains event handler functions and utilities, but trigger definitions are not included. Confirm the actual installed triggers in Apps Script before adding, removing, or replacing any trigger. Avoid installing duplicate triggers for the same event or scheduled function.
+The source contains event handlers and utilities. Academic priority includes a setup function for its two triggers; other trigger configuration remains manual. The actual installed inventory is not recorded here. Confirm existing triggers before adding, removing, or replacing them, and avoid duplicates.
 
 ## Functions by invocation style
 
@@ -10,6 +10,9 @@ The source contains event handler functions and utilities, but trigger definitio
 | `onFormSubmit(e)` | Installable spreadsheet form submit event with event object | Sets formulas; checks live roster membership; queues authorized submissions or flags, archives, and emails unauthorized submissions |
 | `onEdit(e)` | Installable spreadsheet edit event with event object | Handles ranges starting in queue K; stamps V for `In Progress`, or finalizes completed/flagged rows |
 | `onAutomationToolsEdit(e)` | Separate installable spreadsheet edit event | Responds only to a single-cell edit of `Automation_Tools!G7` to `ON`; shows `PROCESSING...`, sorts inventory, resets to `OFF` |
+| `setupAcademicPriority()` | Manual, as the automation owner | Installs this owner's G5/I5 edit monitor and one-minute priority sweep, initializes notes, and sends a setup email |
+| `onAcademicPriorityEdit(e)` | Separate installable spreadsheet edit event | Reconciles G5/I5 control changes and sends change notices |
+| `runAcademicPrioritySweep()` | One-minute trigger installed by setup | Reorders academic projects first with FIFO within groups while G5 is ON; handles six-month expiration and pending mail |
 | `processAnyRemainingStatusItems()` | Time-driven recovery schedule | Processes final-status rows with recipients more than one minute after submission A |
 | `cleanupEmptyQueueRows()` | Time-driven cleanup schedule | Deletes rows with blank status in K |
 | `runLoggingUpdates()` | Manual or one time-driven schedule | Rebuilds reporting blocks; stops at the first thrown failure |
@@ -24,7 +27,7 @@ The source contains event handler functions and utilities, but trigger definitio
 1. Confirm each handler is configured with the intended Apps Script trigger type and points at the correct spreadsheet. Event functions require a valid event object; do not run them from the editor without one.
 2. Run `authorizeScript()` manually as the account expected to own the automation, then complete the Google authorization flow. Confirm email sending is authorized for archive notifications and the account has at least viewer access to roster spreadsheet `1Dka0vN0agkMPPL1JIHRnJBXHtxX-r9wUc64YGornzdE`.
 3. Confirm `QUEUE_SHEET_NAME` and all sheet names/columns against the live spreadsheet.
-4. Confirm installed schedules, owners, timezone, scopes, and deployed revision in Apps Script. The frequencies below are intended setup, not an inventory of actual installed triggers. A deployment inventory is still needed; see the [review](code-hygiene-review.md#documentation-findings-and-needed-additions).
+4. Confirm installed schedules, owners, timezone, scopes, and deployed revision in Apps Script. The frequencies below are intended setup, not an inventory of actual installed triggers. Record verified deployment details separately; they cannot be inferred from source.
 5. Test row movement, email behavior, and cleanup against a spreadsheet copy before activating operational triggers.
 
 ## Filament sort control setup
@@ -38,6 +41,10 @@ The source contains event handler functions and utilities, but trigger definitio
 The utility runs independently of queue status processing and logging, using a nonwaiting document lock instead of the queue's script lock. Duplicate utility executions return immediately; if G7 remains `ON` after the active utility finishes, toggle `OFF`, then `ON` to retry. There is no background retry schedule or Apps Script priority setting.
 
 Google's [installable trigger guide](https://developers.google.com/apps-script/guides/triggers/installable) describes the event setup and confirms that script writes do not fire edit triggers. See also [LockService](https://developers.google.com/apps-script/reference/lock/lock-service) for the document/script lock scopes.
+
+## Academic priority setup
+
+Deploy the three academic-priority files in `Code/Queue_Utils/` and run `setupAcademicPriority()` once as the automation owner. It validates G5's dropdown and installs its own edit/one-minute triggers; retain the existing G7 and queue triggers. G5 remains ON between sweeps and uses its dropdown's exact processing label, allowing different period counts. I5 displays the six-month scheduled shutoff. See the [priority guide](academic-priority.md) for controls, notifications, validation-error recovery, and spreadsheet-copy checks.
 
 ## Form authorization setup and review
 
