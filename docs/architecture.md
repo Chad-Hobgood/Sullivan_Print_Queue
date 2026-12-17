@@ -9,17 +9,19 @@ This repository contains Google Apps Script JavaScript files. In Apps Script, th
 1. A form response appears on the queue sheet (`Form_Responses`). Under a script lock, `onFormSubmit(e)` writes printer lookup formulas to T and U and reads the current external `Current_Roster` column D. Authorized email addresses enter `In Queue` in K. Other requests receive `Flagged` in K and the reason from `Automation_Tools!C18` in L, then go directly through archival and notification. Roster/configuration failures leave `Authorization Pending` for staff review; blank emails stay flagged without sending mail.
 2. A lab assistant changes status in K. `onEdit(e)` filters for edits on the configured queue sheet and status column.
 3. For `In Progress`, the handler normalizes the status label and sets the in-progress timestamp in V if it is empty.
-4. For `Completed` or `Flagged`, `archiveRowAndSendEmail(...)` builds a notification, appends the row to `Archive`, sets the completion timestamp in W, writes formulas in Z:AD, sends HTML and plain-text email, and deletes the source row. All notifications share a layout; authorization flags include the graduate-assistant contact, other flags refer students to lab assistants, and completion emails explain pickup.
-5. `processAnyRemainingStatusItems()` is a scheduled recovery path for completed/flagged rows older than one minute. It uses a script lock and marks a candidate `Processing...` before attempting the archive operation.
-6. `cleanupEmptyQueueRows()` removes queue rows whose K status cell is blank.
+4. For `Completed` or `Flagged`, `archiveRowAndSendEmail(...)` builds a notification, appends the row to `Archive`, stamps finalization time in W, writes formulas in Z:AD, sends email, and deletes the source row. Partial failure is not rolled back.
+5. `processAnyRemainingStatusItems()` recovers final-status rows more than one minute after submission A, with a nonblank recipient. It uses a script lock and marks a candidate `Processing...` before archival; it does not retry pending authorization or existing processing rows.
+6. `cleanupEmptyQueueRows()` removes queue rows whose K status is blank after trimming, regardless of other data, without taking the queue lock.
+
+The code preserves spreadsheet row order for display but does not enforce FIFO dispatch or a complete transition state machine. Lab assistants can finalize any eligible row.
 
 The exact trigger types and installed trigger configuration are not stored in this repository. See [triggers and operations](triggers-and-operations.md).
 
 ## Reporting and utility functions
 
-`runLoggingUpdates()` runs seven dashboard writers in sequence. Each writer refreshes only its own block (see spreadsheet contracts). `sortCurrentFilamentInventory()` lives in `Code/Queue_Utils` and sorts full inventory rows from row 8 onward by column A. A separate installable edit handler, `onAutomationToolsEdit(e)`, runs it when a user changes `Automation_Tools!G7` to `ON`, showing `PROCESSING...` while running and resetting to `OFF` afterward.
+`runLoggingUpdates()` runs seven dashboard writers in sequence and stops on the first thrown failure. Each writer owns a block defined in [spreadsheet contracts](spreadsheet-contracts.md#dashboard-output-ownership). A separate `onAutomationToolsEdit(e)` handler sorts complete inventory rows below row 7 when `Automation_Tools!G7` changes to `ON`; its control sequence is `ON` -> `PROCESSING...` -> `OFF`.
 
-`removeDuplicateArchiveRows()` is a separate archive maintenance function. It removes duplicate rows using A:V as the comparison key.
+`removeDuplicateArchiveRows()` separately removes matching Archive rows using A:V as the comparison key. It does not use the archive writers' script lock.
 
 ## Locks and failures
 
@@ -27,26 +29,6 @@ The Automation_Tools handler uses a separate document lock with `tryLock(0)` and
 
 `onFormSubmit`, `onEdit`, and the recovery sweep use `LockService.getScriptLock()` to reduce concurrent modifications. The recovery path uses `tryLock(5000)`; if it cannot acquire the lock, it returns without processing. Intake and `onEdit` wait up to 30 seconds; intake releases its lock and propagates roster/configuration failures, while `onEdit` logs caught errors. The archive function also catches and logs errors internally, so callers do not receive a thrown error when its internal work fails. Review these failure semantics when changing retry or notification behavior.
 
-## Data flow sketch
+## External projections
 
-```text
-Google Form -> Form_Responses -> onFormSubmit -> live roster check
-                                  |             | unauthorized
-                                  |             +--> Archive + email
-                                  |
-                           assistant edits K
-                                  v
-                                onEdit -------> Archive + email
-                                  ^                  ^
-                                  |                  |
-                   scheduled recovery sweep --------+
-
-Archive -> runLoggingUpdates -> Dashboard_Data_Link
-Automation_Tools (C5:C) + Archive (K:L) -> updateFlagReasonCounts -> Dashboard_Data_Link (S:T)
-Current_Filament_Inventory -> sortCurrentFilamentInventory
-Archive -> removeDuplicateArchiveRows
-
-Form_Responses (D, K) -> publishLiveQueueView -> separate Live View (A:B)
-Current_Filament_Inventory -> publishStudentFilamentInventory -> separate Live View (D13:D)
-Dashboard_Data_Link -> publishPrintQueueData -> separate Print_Queue_Data (all contents)
-```
+Queue D/K becomes `Live View` A:B; qualifying inventory names become `Live View` D13 down; dashboard values replace the separate `Print_Queue_Data` sheet. Publishers do not share queue/reporting locks, and reporting/publishing schedules do not enforce completion order. See [publishing contracts](spreadsheet-contracts.md#data-publishing-contracts) for exact reads, filters, and destination ownership.

@@ -5,7 +5,10 @@
  * A flagged row can be archived directly without a V timestamp, so flagged
  * response time is measured from A to W. Completed print duration is V to W.
  *
- * Dashboard_Data_Link ownership: AA:AK beginning at row 16.
+ * Dashboard_Data_Link ownership: AA:AK distributions and AQ:AT summaries from
+ * row 16; AL:AO is also cleared as legacy output. No queue rows are modified.
+ * Missing input sheets throw. The dashboard is created if absent, but callers
+ * must provide sufficient row capacity for the minimum 100-row clear blocks.
  */
 function updateTimeDelayAnalysis() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -18,6 +21,8 @@ function updateTimeDelayAnalysis() {
 
   const dashboardSheet = ss.getSheetByName('Dashboard_Data_Link') ||
     ss.insertSheet('Dashboard_Data_Link');
+  // Read once, then validate each duration independently. Directly flagged rows
+  // can supply submission-to-finalization even when no start timestamp exists.
   const archiveRecords = getArchiveTimingRecords_(archiveSheet);
   const distributions = [
     {
@@ -42,6 +47,7 @@ function updateTimeDelayAnalysis() {
   ];
   writeTimeDelayDistributions_(dashboardSheet, distributions);
 
+  // Printer/type summaries include only completed jobs with a valid V-to-W duration.
   const completedRecords = archiveRecords.filter(record =>
     record.status === 'Completed' && isNumber_(record.startedToFinishedHours),
   );
@@ -52,6 +58,7 @@ function updateTimeDelayAnalysis() {
   Logger.log(`Updated time delay analysis from ${archiveRecords.length} archived requests.`);
 }
 
+/** Reads A:W into named records; unusable timestamp pairs yield null durations. */
 function getArchiveTimingRecords_(archiveSheet) {
   const lastRow = archiveSheet.getLastRow();
   if (lastRow < 2) return [];
@@ -67,20 +74,24 @@ function getArchiveTimingRecords_(archiveSheet) {
   }));
 }
 
+/** Returns nonnegative elapsed hours, or null for missing/invalid/reversed dates. */
 function getElapsedHours_(start, end) {
   if (!(start instanceof Date) || !(end instanceof Date)) return null;
   const hours = (end.getTime() - start.getTime()) / (60 * 60 * 1000);
   return hours >= 0 ? hours : null;
 }
 
+/** Accepts finite numeric measures; excludes null, strings, NaN, and infinities. */
 function isNumber_(value) {
   return typeof value === 'number' && isFinite(value);
 }
 
+/** Trims configured/report labels while preserving case for exact matching. */
 function normalizeTimingValue_(value) {
   return value === null || value === undefined ? '' : String(value).trim();
 }
 
+/** Reads A8 down, trimming and deduplicating names in first-occurrence order. */
 function getConfiguredPrinterNames_(printerSheet) {
   const lastRow = printerSheet.getLastRow();
   if (lastRow < 8) return [];
@@ -88,6 +99,7 @@ function getConfiguredPrinterNames_(printerSheet) {
     .flat().map(normalizeTimingValue_).filter(Boolean))];
 }
 
+/** Reads B5 down using the timing report's trimmed, case-sensitive label rules. */
 function getConfiguredProjectTypes_(toolsSheet) {
   const lastRow = toolsSheet.getLastRow();
   if (lastRow < 5) return [];
@@ -95,6 +107,11 @@ function getConfiguredProjectTypes_(toolsSheet) {
     .flat().map(normalizeTimingValue_).filter(Boolean))];
 }
 
+/**
+ * Writes four two-column distributions separated by blank spacer columns.
+ * Clears at least 100 rows from row 16, including legacy AL:AO output; row
+ * capacity is assumed rather than expanded. AA1's monthly table is preserved.
+ */
 function writeTimeDelayDistributions_(dashboardSheet, distributions) {
   const startRow = 16;
   const startColumn = 27; // AA
@@ -119,6 +136,11 @@ function writeTimeDelayDistributions_(dashboardSheet, distributions) {
   });
 }
 
+/**
+ * Converts finite nonnegative durations into up to ten regular bins after rounding.
+ * A high-IQR tail becomes a final overflow bin; empty input produces No data.
+ * The caller filters invalid measures before invoking this pure calculation.
+ */
 function buildHourBins_(hours) {
   if (hours.length === 0) return [['No data', 0]];
 
@@ -127,6 +149,7 @@ function buildHourBins_(hours) {
   const min = sortedHours[0];
   const max = sortedHours[sortedHours.length - 1];
   const outlierThreshold = getHighOutlierThreshold_(sortedHours);
+  // Reserve values at/above the integer threshold for the final overflow bucket.
   const regularMax = outlierThreshold === null ? max : Math.max(min, outlierThreshold - 1);
   const binWidth = Math.max(1, Math.ceil((regularMax - min + 1) / 10));
   const rows = [];
@@ -142,6 +165,7 @@ function buildHourBins_(hours) {
   return rows;
 }
 
+/** Returns the floored Q3 + 1.5*IQR fence only if a sorted sample of 4+ exceeds it. */
 function getHighOutlierThreshold_(sortedValues) {
   if (sortedValues.length < 4) return null;
   const q1 = percentile_(sortedValues, 0.25);
@@ -150,6 +174,7 @@ function getHighOutlierThreshold_(sortedValues) {
   return threshold < sortedValues[sortedValues.length - 1] ? threshold : null;
 }
 
+/** Linearly interpolates a percentile in an ascending, nonempty numeric sample. */
 function percentile_(sortedValues, percentile) {
   const index = (sortedValues.length - 1) * percentile;
   const lower = Math.floor(index);
@@ -158,10 +183,16 @@ function percentile_(sortedValues, percentile) {
     sortedValues[lower] + (sortedValues[upper] - sortedValues[lower]) * (index - lower);
 }
 
+/** Formats inclusive integer-hour bounds, collapsing a one-value range. */
 function formatHourRange_(lower, upper) {
   return lower === upper ? `${lower} hrs` : `${lower}-${upper} hrs`;
 }
 
+/**
+ * Stacks printer, project-type, and final-status summaries in AQ:AT from row 16.
+ * Printer/type tables measure V-to-W; final-status tables measure A-to-W.
+ * Configured labels without eligible data are retained with No Uses cells.
+ */
 function writeTimeDelaySummaries_(dashboardSheet, completedRecords, printerNames, projectTypes, archiveRecords) {
   const startRow = 16;
   const startColumn = 43; // AQ
@@ -199,6 +230,7 @@ function writeTimeDelaySummaries_(dashboardSheet, completedRecords, printerNames
   });
 }
 
+/** Rounds each sample first, then returns rounded mean/min/max or No Uses. */
 function summaryRow_(label, values) {
   if (values.length === 0) return [label, 'No Uses', 'No Uses', 'No Uses'];
   const roundedValues = values.map(value => Math.round(value));
@@ -206,6 +238,7 @@ function summaryRow_(label, values) {
   return [label, Math.round(total / roundedValues.length), Math.min(...roundedValues), Math.max(...roundedValues)];
 }
 
+/** Expands columns only; write/clear callers remain responsible for their bounds. */
 function ensureTimeDelayColumns_(dashboardSheet, requiredLastColumn) {
   const existingColumns = dashboardSheet.getMaxColumns();
   if (existingColumns < requiredLastColumn) {

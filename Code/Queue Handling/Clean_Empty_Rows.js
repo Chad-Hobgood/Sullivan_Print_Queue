@@ -1,14 +1,13 @@
 /**
  * Made by Chadwick Hobgood, Engineering lead, 1/25/2026
  * 
- * This function is intended to be run by a time-based trigger (e.g., nightly, I chose 1am-2am).
- * It finds and deletes all empty rows in the main QUEUE SHEET. Not any of the others
- * This acts as a resilience measure for any rows that were cleared but not deleted
- * due to previous errors or script interruptions.
- * * NOTE: The QUEUE_SHEET_NAME constant must be set correctly at the top of the script.
+ * Deletes queue rows whose K status is empty or whitespace, scanning bottom-up.
+ * Other cells are not checked: a row with submission data but blank K is removed.
+ * No queue lock or age guard is acquired; coordinate this schedule with intake.
+ * QUEUE_SHEET_NAME comes from 0-Authorize_Script.js. Missing sheet is a no-op.
  * */
 function cleanupEmptyQueueRows() {
-  //this makes sure that the sheet exists with the right name
+  // Limit deletion to the configured queue sheet; never touch other sheets here.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(QUEUE_SHEET_NAME);
   
@@ -16,11 +15,11 @@ function cleanupEmptyQueueRows() {
     Logger.log(`Queue sheet named "${QUEUE_SHEET_NAME}" not found. Aborting cleanup.`);
     return;
   }
-  //looks at the status column
+  // Status alone defines emptiness for this utility, not the whole row.
   const statusColumn = 11; // Column K (Status)
   const lastRow = sheet.getLastRow();
   
-  //if the last row has more than one thing in it
+  // Preserve row 1 by reading only data statuses.
   if (lastRow > 1) {
     // Get values from Column K, starting from row 2 down to the last row.
     const range = sheet.getRange(2, statusColumn, lastRow - 1, 1);
@@ -28,7 +27,7 @@ function cleanupEmptyQueueRows() {
     
     // Loop backwards to handle row deletions correctly.
     for (let i = values.length - 1; i >= 0; i--) {
-      // Check if the cell in column K is empty (empty string).
+      // String conversion and trim also treat whitespace-only status as blank.
       if (String(values[i][0]).trim() === '') {
         // Delete the row if it's empty. Row index is (i + 2).
         sheet.deleteRow(i + 2);

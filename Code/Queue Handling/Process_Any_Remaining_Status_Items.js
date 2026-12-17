@@ -1,62 +1,64 @@
 /**
- * Sweeper function with safety buffer.
- * This does not have the param since its time driven 
- * This is similar to the original resilience update, but is meant to be the backup function
+ * Recovers Completed/Flagged rows more than one minute after submission (A).
+ * Uses the queue script lock and scans upward because finalization deletes rows.
+ * Requires a recipient; pending authorization and Processing... rows are skipped.
+ * Archival errors can leave Processing... behind because the helper logs rather
+ * than reports failure. Staff must investigate before retrying such rows.
  */
 function processAnyRemainingStatusItems() {
-  //get the active spreadsheet, if it is deletec return
+  // A missing queue is a no-op for this scheduled maintenance path.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const sheet = ss.getSheetByName(QUEUE_SHEET_NAME);
   if (!sheet) return;
 
-  //ensure that we are getting all of the resources and not overriding anything
+  // Yield this run if intake or a status edit keeps the script lock busy.
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
 
-  //try so we only have it attempt to run oncee
+  // Release the acquired lock even if a read/write or finalization fails.
   try {
-    const lastRow = sheet.getLastRow(); //get the last row
-    if (lastRow <= 1) return; //if last row is 0 (sheet empty) return 
+    const lastRow = sheet.getLastRow(); // Row 1 is the queue header.
+    if (lastRow <= 1) return; // No request rows to recover.
 
-    //get the data size
-    //get the current date/time for moving data 
+    // Read once for eligibility and notification data; recheck live K before
+    // claiming a candidate. No status-edit timestamp is recorded for the buffer.
     const data = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getValues();
     const now = new Date().getTime();
     const safetyBufferMs = 60000; // 1 minute safety buffer
 
-    //giant for loop
-    //this makes it so that we go from back to front checking for Flagged or Completed
-    //if ppl mess up the dropdown we also make sure to fix that
+    // Start at the bottom and exclude the header at index 0. Status matching
+    // tolerates case/whitespace, but the archived snapshot is not normalized.
     for (let i = data.length - 1; i >= 1; i--) {
       const rowData = data[i];
       const status = String(rowData[10]).toLowerCase().trim();
       const submissionTime = new Date(rowData[0]).getTime(); // Column A
       
-      // Safety Check: Only process if status is ready AND it's not "Processing..." 
-      // AND it's been at least 1 minute since submission (or since the edit was likely made)
+      // Age is measured strictly from submission A, not from the latest edit.
+      // An invalid submission timestamp produces NaN and fails this comparison.
       if ((status === 'completed' || status === 'flagged') && (now - submissionTime > safetyBufferMs)) {
-        const physicalRow = i + 1; //bc row indexing in the spreadsheet and logical are different
+        const physicalRow = i + 1; // Convert the zero-based snapshot index to a sheet row.
         const recipient = normalizeQueueEmail_(rowData[2]); // Column C
         // A missing address needs staff review; do not append repeated archive
         // copies while trying to send an email without a recipient.
         if (!recipient) continue;
         
-        // Final check: Is it still Completed/Flagged?
+        // Check that K is still final before writing the processing marker.
         const currentStatus = sheet.getRange(physicalRow, 11).getValue().toString().toLowerCase().trim();
         if (currentStatus === 'completed' || currentStatus === 'flagged') {
            sheet.getRange(physicalRow, 11).setValue('Processing...'); 
-           SpreadsheetApp.flush(); //forces all changes to be done now
+           SpreadsheetApp.flush(); // Publish the marker before beginning side effects.
 
-           //this makes sure that it moves and send the email
+           // Pass the pre-marker snapshot so Archive retains the final status.
+           // A caught helper failure does not restore K or trigger another retry.
            archiveRowAndSendEmail(sheet, physicalRow, status, recipient, rowData);
-           SpreadsheetApp.flush(); //we flush it asgain as it decriments the row number
+           SpreadsheetApp.flush(); // Commit any archive writes and source deletion.
         }
       }
     }
   } catch (e) {
-    //error codes
+    // Existing behavior: errors stop this sweep and are logged, not propagated.
     Logger.log("Error in Sweeper: " + e.toString());
-  } finally { //finally keyword from JS docs  
-    lock.releaseLock(); //allow other things to run
+  } finally { // Runs after success, early return, or a caught failure.
+    lock.releaseLock(); // Allow cooperating intake/edit executions to proceed.
   }
 }

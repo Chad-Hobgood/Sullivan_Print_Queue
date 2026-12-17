@@ -2,6 +2,9 @@
  * Installable spreadsheet "On edit" trigger for optional maintenance tools.
  * Keep this separate from onEdit(e), which handles queue status changes.
  * Only a single-cell user edit of Automation_Tools!G7 to ON requests a sort.
+ * Uses a nonwaiting document lock, rechecks the live control, then performs
+ * PROCESSING... -> sort -> OFF. Ordinary failures propagate after cleanup.
+ * @param {Object} e Spreadsheet edit event; absent/unrelated events are ignored.
  */
 function onAutomationToolsEdit(e) {
   if (!e || !e.range) return;
@@ -29,6 +32,8 @@ function onAutomationToolsEdit(e) {
     // override a user who has since switched the control back to OFF.
     if (String(range.getValue()).trim().toUpperCase() !== 'ON') return;
 
+    // Mark the request started before the write so a partial status/flush
+    // failure still reaches the reset attempt in finally.
     started = true;
     range.setValue('PROCESSING...');
     SpreadsheetApp.flush();
@@ -45,6 +50,8 @@ function onAutomationToolsEdit(e) {
         SpreadsheetApp.flush();
       }
     } finally {
+      // Release even when resetting/flushing OFF throws. Such errors can still
+      // leave the displayed control stale; the lock is not a durable job record.
       lock.releaseLock();
     }
   }

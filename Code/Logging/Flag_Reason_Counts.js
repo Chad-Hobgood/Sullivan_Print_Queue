@@ -1,6 +1,8 @@
 /**
  * Counts archived requests marked Flagged for each current flag reason.
  * Writes the reason list and its counts to Dashboard_Data_Link columns S:T.
+ * Missing configuration/archive sheets throw; the dashboard is created if absent.
+ * Reasons/statuses match exactly, without trimming, case folding, or deduplication.
  */
 function updateFlagReasonCounts() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -18,6 +20,8 @@ function updateFlagReasonCounts() {
       .flat()
       .filter(reason => reason !== "" && reason !== null)
     : [];
+  // Retain configuration order (including repeated reasons) in the output.
+  // Repeated entries share the same count in the map but produce repeated rows.
   const reasonCounts = new Map(flagReasons.map(reason => [reason, 0]));
 
   const archiveLastRow = archiveSheet.getLastRow();
@@ -32,6 +36,7 @@ function updateFlagReasonCounts() {
     });
   }
 
+  // Configured reasons with no matching archive records still receive a zero.
   const results = [
     ["Flag Reason", "Flagged Count"],
     ...flagReasons.map(reason => [reason, reasonCounts.get(reason)]),

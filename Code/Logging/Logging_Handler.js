@@ -4,12 +4,15 @@
  * Use one time-driven trigger for this handler instead of separate triggers
  * for each logging function. Keep the individual functions available for
  * independent maintenance and manual execution.
+ * Errors are logged and rethrown immediately; later writers are not attempted.
+ * Earlier sheet writes remain committed, so a failed run can leave mixed freshness.
  */
 function runLoggingUpdates() {
   const startedAt = new Date();
   Logger.log(`[Logging Handler] Started at ${startedAt.toISOString()}.`);
 
-  // Each writer refreshes only its assigned dashboard block.
+  // Each writer refreshes its assigned dashboard block; no rollback or snapshot
+  // coordinates these writes with the separately scheduled dashboard publisher.
   const steps = [
     ['updateAssistantMetrics', updateAssistantMetrics],
     ['Printer_wear_leveling', Printer_wear_leveling],
@@ -27,6 +30,7 @@ function runLoggingUpdates() {
       `at ${stepStartedAt.toISOString()}.`,
     );
 
+    // Keep each writer's duration and failing step visible in execution logs.
     try {
       step();
       const stepFinishedAt = new Date();

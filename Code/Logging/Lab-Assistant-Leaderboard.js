@@ -1,29 +1,31 @@
 /** 
  * Made by Chadwick Hobgood, Engineering lead, 1/25/2026
  * 
- * This function is the one that makes the records of the lab assistants 
- * This could be done with a query, but that and the script had errors 
- * Most of this is done to be a bit silly
+ * Rebuilds Dashboard_Data_Link A:E from configured assistants and Archive A:P.
+ * Assistant matching ignores case, while K statuses require canonical labels.
+ * The percentage denominator includes every archive row read, not just actions
+ * attributed to a configured assistant. Only A:E is cleared; stale rows are removed.
+ * Configuration/archive ranges assume at least one assistant and one data row.
 */
 function updateAssistantMetrics() {
-  //get the activation scriot
+  // All inputs and output belong to the active operational spreadsheet.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   
-  // 1. Get Assistant Names from Automation_Tools
-  // this makes it so that as we change the people that are Lab assistants it dynamically updates
+  // 1. Read the current assistant list; empty strings are excluded, but names
+  // are neither trimmed nor deduplicated before one result row is made per name.
   const toolsSheet = ss.getSheetByName("Automation_Tools");
   const assistantNames = toolsSheet.getRange("A5:A" + toolsSheet.getLastRow())
                                   .getValues()
                                   .flat()
                                   .filter(name => name !== "");
 
-  // 2. Get Data from Archive
+  // 2. Read once so each assistant is evaluated against the same snapshot.
   const archiveSheet = ss.getSheetByName("Archive");
   const archiveData = archiveSheet.getRange("A2:P" + archiveSheet.getLastRow()).getValues();
   const totalArchiveRows = archiveData.length;
 
   // 3. Prepare the Dashboard_Data_Link sheet
-  // this makes sure we have the sheet if it ever gets deleted
+  // Other reports may already own blocks in this sheet; preserve their cells.
   let dashSheet = ss.getSheetByName("Dashboard_Data_Link");
   if (!dashSheet) {
     dashSheet = ss.insertSheet("Dashboard_Data_Link");
@@ -48,6 +50,7 @@ function updateAssistantMetrics() {
     });
 
     let totalActions = completedCount + flaggedCount;
+    // This is a share of all archived requests, not a share of staff actions.
     let percentOfTotal = totalArchiveRows > 0 ? (totalActions / totalArchiveRows) : 0;
 
     results.push([assistant, completedCount, flaggedCount, totalActions, percentOfTotal]);

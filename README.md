@@ -8,6 +8,7 @@ Google Apps Script automation for the Sullivan space's print request queue, arch
 - [Spreadsheet sheet and column contracts](docs/spreadsheet-contracts.md)
 - [Triggers and operations](docs/triggers-and-operations.md)
 - [Developer guide](docs/developer-guide.md)
+- [Code hygiene and best-practices review](docs/code-hygiene-review.md)
 - [Local tests and test-handler maintenance](tests/README.md)
 - [Code directory guide](Code/README.md)
 
@@ -31,4 +32,4 @@ Use `npm.cmd` in Windows PowerShell if its execution policy blocks `npm.ps1`; ot
 - `sortCurrentFilamentInventory()` sorts complete inventory rows from row 8 onward by column A and preserves the row 7 header.
 - `Code/Queue_Utils/` contains optional maintenance tools. Its separate `onAutomationToolsEdit` trigger runs the inventory sorter when `Automation_Tools!G7` is set to `ON`; see [setup instructions](docs/triggers-and-operations.md#filament-sort-control-setup).
 
-These behaviors are described in more detail in the docs. Source comments and live Apps Script configuration remain the final authority for deployed behavior.
+These behaviors are described in more detail in the docs. Executable source and live Apps Script configuration determine deployed behavior; comments describe intent and assumptions.

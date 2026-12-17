@@ -1,4 +1,12 @@
-/** Build both email formats together so all queue notifications share a layout. */
+/**
+ * Builds matching plain-text and HTML notifications without sending email.
+ * 'completed' selects pickup policy; other supplied statuses use the flag path.
+ * Flagged messages read C5:C and C18 live and may throw if toolsSheet is missing.
+ * @param {string} status Lowercase notification type supplied by queue handlers.
+ * @param {Array<*>} rowData Source snapshot with the flag reason in L (index 11).
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} toolsSheet Automation_Tools configuration.
+ * @return {{subject: string, body: string, htmlBody: string}} MailApp message content.
+ */
 function buildPrintNotification_(status, rowData, toolsSheet) {
   const completed = status === 'completed';
   const contactEmail = 'eng-vil-lab-gradasst@ncsu.edu';
@@ -15,6 +23,7 @@ function buildPrintNotification_(status, rowData, toolsSheet) {
     subject = '3D Print Job Flagged, Action Required';
     heading = 'Your print request needs attention';
     introduction = 'Your 3D print request has been flagged. Please review the details below.';
+    // Unknown reasons get a generic review message rather than unvalidated text.
     const flagReason = String(rowData[11] || '').trim(); // Column L
     const flaggedReasons = toolsSheet.getRange('C5:C').getValues().flat()
       .map(reason => String(reason).trim()).filter(Boolean);
@@ -26,12 +35,14 @@ function buildPrintNotification_(status, rowData, toolsSheet) {
       console.warn(`Unlisted Flag Reason detected: "${flagReason}". This was not found in Automation_Tools C5:C.`);
     }
 
+    // Authorization rejection has a separate contact; other flags refer to staff.
     const authorizationReason = String(toolsSheet.getRange('C18').getValue()).trim();
     nextSteps = authorizationReason && flagReason === authorizationReason
       ? `The email address on your submission is not on the current authorized-user roster. If you think this is an error, please reach out to ${contactEmail}.`
       : 'Please contact a lab assistant for more information. You are also welcome to visit the lab during operational hours to discuss your request in person.';
   }
 
+  // Share the same content between formats to keep policy and instructions aligned.
   const body = [
     'Hello Sullivan Student,', introduction,
     `${detailTitle}:\n${detailText}`, nextSteps,
@@ -39,6 +50,7 @@ function buildPrintNotification_(status, rowData, toolsSheet) {
   ].join('\n\n');
   const accent = completed ? '#166534' : '#9a3412';
   // Escape every dynamic value before placing it in HTML, including sheet text.
+  // Insert only the fixed contact link after escaping the surrounding message.
   const nextStepsHtml = escapePrintEmailHtml_(nextSteps).replace(contactEmail,
     `<a href="mailto:${contactEmail}" style="color:#b91c1c;text-decoration:underline;">${contactEmail}</a>`);
   const htmlBody = `<!DOCTYPE html>
@@ -67,6 +79,7 @@ function buildPrintNotification_(status, rowData, toolsSheet) {
   return { subject, body, htmlBody };
 }
 
+/** Escapes HTML text characters; callers must not use it as a general URL sanitizer. */
 function escapePrintEmailHtml_(value) {
   return String(value).replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',

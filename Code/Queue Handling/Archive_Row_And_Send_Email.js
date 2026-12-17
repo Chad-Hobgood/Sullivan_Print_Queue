@@ -1,33 +1,38 @@
 /**
  * Made by Chadwick Hobgood, Engineering lead, 1/25/2026
  * 
- * Archive a finalized request and send its HTML/plain-text notification.
- * @param Sheet, this is the active sheet that we are working on
- * @param edited row, the row that has been changed
- * @param status, is the row been flagged or completed
- * @param recipent, the person the email needs to be sent to
- * @param rowData, relevant row data, mainly for flagged rows
+ * Finalizes one request in append -> timestamp/formulas -> email -> delete order.
+ * The caller holds the queue script lock; this helper does not acquire one.
+ * Operations are not transactional or idempotent. Caught errors are logged
+ * without rethrowing, so a retry may duplicate an archive record or email.
+ *
+ * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet Source queue sheet.
+ * @param {number} editedRow One-based source row to delete after email succeeds.
+ * @param {string} status Normalized 'completed' or 'flagged' notification type.
+ * @param {string} recipient Email address supplied by the caller.
+ * @param {Array<*>} rowData Full row snapshot; K must contain its final status.
  */
 function archiveRowAndSendEmail(sheet, editedRow, status, recipient, rowData) {
-  //get the data for the spreadsheet
+  // Archive/configuration are resolved against the active bound spreadsheet.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const archiveSheet = ss.getSheetByName('Archive');
-  const toolsSheet = ss.getSheetByName('Automation_Tools'); // Updated capitalization
-  //these are the columns that we will be looking for in specific 
+  const toolsSheet = ss.getSheetByName('Automation_Tools'); // Flag reason configuration.
+  // W is finalization time for both Completed and Flagged, not print-start time.
   const timestampColumn_W = 23; 
 
   try {
     // 1. Validate email configuration before appending anything to the archive.
     const notification = buildPrintNotification_(status, rowData, toolsSheet);
 
-    // 2. Append the data we already have in memory
+    // 2. Append the caller snapshot. A later failure does not roll this back.
     archiveSheet.appendRow(rowData);
     const newArchiveRow = archiveSheet.getLastRow();
     
-    // 3. Set completion timestamp
+    // 3. Stamp finalization time, including requests flagged without starting.
     archiveSheet.getRange(newArchiveRow, timestampColumn_W).setValue(new Date());
     
-    // 4. Set formulas in Archive (Z, AA, AB, AC, AD)
+    // 4. Z:AD derive elapsed days from A (submitted), V (started), W (finalized).
+    // Status comparisons use the capitalization preserved in the row snapshot.
     const formulas = [
       `=IF(K${newArchiveRow}="Completed", V${newArchiveRow}-A${newArchiveRow}, "Not Completed")`,
       `=W${newArchiveRow}-A${newArchiveRow}`,
@@ -46,10 +51,13 @@ function archiveRowAndSendEmail(sheet, editedRow, status, recipient, rowData) {
       name: 'Sullivan Lab Assistants',
     });
 
-    // 6. Delete the row from the source sheet
+    // 6. Delete only after email succeeds. A delete failure can cause a later
+    // retry to send the same notification again; there is no completion ledger.
     sheet.deleteRow(editedRow);
     
   } catch (error) {
+    // Callers receive no success/failure result and cannot automatically undo
+    // the sweep's Processing... marker or distinguish a partially finished run.
     Logger.log('Critical Error in Archive/Delete: ' + error.toString());
   }
 }

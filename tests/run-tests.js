@@ -14,6 +14,7 @@ if (Number(process.versions.node.split('.')[0]) < 22) {
   process.exit(1);
 }
 
+/** Finds all nested suites on each invocation; helper modules are not test cases. */
 function discover(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const file = path.join(directory, entry.name);
@@ -35,6 +36,8 @@ const nodeArgs = watch
     '--watch-path=' + path.join(root, file)), __filename]
   : ['--test', ...files];
 if (!watch) console.log(`Running ${files.length} test suites on ${process.version}.`);
+// Use this Node installation and repository root regardless of the caller's cwd.
+// Inherit terminal output so both assertion failures and watch restarts are visible.
 const result = spawnSync(process.execPath, nodeArgs, { cwd: root, stdio: 'inherit' });
 if (result.error) console.error(result.error.message);
-process.exit(result.status ?? 1);
+process.exit(result.status ?? 1); // Startup errors/signals must not appear successful.

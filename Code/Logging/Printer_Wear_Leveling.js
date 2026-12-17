@@ -1,6 +1,8 @@
 /** Made by Chadwick Hobgood, 1/26/2026
- * * Counts occurrences of printer names from "Current Printer Information"
- * and outputs the results to "Dashboard_Data_Link" Columns G and H with a header.
+ * Counts exact printer-name matches in Archive M for each configured A8-down name.
+ * Replaces Dashboard_Data_Link G:H, preserving blank positions in the printer list.
+ * An empty configured list returns before clearing previous output. Required
+ * source/dashboard sheets must already exist; this writer does not create them.
  */
 function Printer_wear_leveling() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -10,7 +12,7 @@ function Printer_wear_leveling() {
   const printerListSheet = ss.getSheetByName("Current Printer Information");
   const dashboardSheet = ss.getSheetByName("Dashboard_Data_Link");
   
-  // 1. Get Archive data (Column M)
+  // 1. Read all used M cells, including the header; no status filtering is applied.
   const archiveData = archiveSheet.getRange("M1:M" + archiveSheet.getLastRow()).getValues().flat();
   
   // 2. Get Printer names from A8 downwards
@@ -24,7 +26,7 @@ function Printer_wear_leveling() {
       return ["", ""]; 
     }
     
-    // Count matches in Archive
+    // Matching is case-sensitive and does not trim printer names.
     const matchCount = archiveData.reduce((acc, val) => (val === printer ? acc + 1 : acc), 0);
     
     return [printer, matchCount]; // [Col G, Col H]
@@ -36,7 +38,7 @@ function Printer_wear_leveling() {
     ...bodyData
   ];
   
-  // 5. Clear previous data in Dashboard G:H to avoid ghosting old data
+  // 5. Clear this writer's complete columns so shorter results remove stale rows.
   const dashboardLastRow = dashboardSheet.getLastRow();
   if (dashboardLastRow >= 1) {
     dashboardSheet.getRange("G:H").clearContent();

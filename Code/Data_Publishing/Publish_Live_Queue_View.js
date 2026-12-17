@@ -1,6 +1,9 @@
 /**
  * Publishes the live queue's part names and statuses to the separate Live View
  * spreadsheet. Intended for an installable time-driven trigger every minute.
+ * Owns only target A:B from row 2, preserving the filament projection in D.
+ * Reads D/K separately without a queue lock; concurrent row changes can make
+ * those reads inconsistent. Missing sheets throw before destination clearing.
  */
 const DATA_PUBLISHING_TARGET_SPREADSHEET_ID = '1ImfrODXSZJnrlmCbZWgwmbRJWNhXBaKslvKlgOymGTs';
 const DATA_PUBLISHING_TARGET_SHEET_NAME = 'Live View';
@@ -17,6 +20,8 @@ function publishLiveQueueView() {
     throw new Error(`Target sheet not found: ${DATA_PUBLISHING_TARGET_SHEET_NAME}`);
   }
 
+  // Read the used queue length and skip the header. Blank cells inside the
+  // rectangle remain in place; output is not filtered or reprioritized.
   const sourceLastRow = source.getLastRow();
   let queueRows = [];
   if (sourceLastRow >= 2) {
@@ -25,6 +30,7 @@ function publishLiveQueueView() {
     const statuses = source.getRange(2, 11, rowCount, 1).getValues();
     queueRows = partNames.map((partName, index) => [partName[0], statuses[index][0]]);
   }
+  // Reserve capacity before clearing/writing; preserve the destination header.
   const requiredLastRow = Math.max(2, sourceLastRow);
   if (target.getMaxRows() < requiredLastRow) {
     target.insertRowsAfter(target.getMaxRows(), requiredLastRow - target.getMaxRows());
@@ -36,6 +42,8 @@ function publishLiveQueueView() {
     target.getRange(2, 1, targetLastRow - 1, 2).clearContent();
   }
   if (queueRows.length > 0) {
+    // Rich text keeps a formula-like part name literal rather than interpreting
+    // it as a destination formula. Status values use the normal value API.
     const partNames = queueRows.map(([partName]) => [
       SpreadsheetApp.newRichTextValue().setText(String(partName)).build(),
     ]);

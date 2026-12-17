@@ -3,15 +3,19 @@
  * 
  * This function is triggered by a form submission. It adds the
  * VLOOKUP formulas to columns T and U, then checks live roster membership.
- * Unauthorized submissions are flagged, archived, and emailed under the queue lock.
+ * Unauthorized submissions with an email are finalized under the queue lock;
+ * blank emails remain flagged. Roster/configuration failures propagate with K
+ * left pending. Internal archival errors are logged by the archive helper.
  *
- * @param {Object} e The event object containing information about the form submission.
+ * @param {Object} e Installable spreadsheet form-submit event with e.range.
  */
 function onFormSubmit(e) {
   const sheet = e.range.getSheet();
   const newRow = e.range.getRow();
   if (sheet.getName() !== QUEUE_SHEET_NAME || newRow <= 1) return;
 
+  // Serialize cooperating queue handlers. A physical event row is not a stable
+  // request identifier if another execution has already deleted an earlier row.
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
@@ -19,7 +23,7 @@ function onFormSubmit(e) {
     // A nonblank status also protects it from blank-status cleanup.
     sheet.getRange(newRow, 11).setValue('Authorization Pending');
   
-    // Define the formulas. The row reference will be automatically updated by Google Sheets.
+    // Look up the selected printer in M; T/U retain formulas rather than snapshots.
     const formulaT = '=IFERROR(VLOOKUP(M' + newRow + ', \'Current Printer Information\'!A:C, 3, FALSE), "In Queue or NA")';
     const formulaU = '=IFERROR(VLOOKUP(M' + newRow + ', \'Current Printer Information\'!A:C, 2, FALSE), "In Queue or NA")';
   
@@ -27,12 +31,15 @@ function onFormSubmit(e) {
     sheet.getRange(newRow, 20).setFormula(formulaT); // Column T
     sheet.getRange(newRow, 21).setFormula(formulaU); // Column U
 
+    // Membership is read live on each call. Read errors must not reject a user
+    // as unauthorized; they leave the pending state through the finally block.
     const recipient = normalizeQueueEmail_(sheet.getRange(newRow, 3).getValue());
     if (isAuthorizedPrintUser_(recipient)) {
       sheet.getRange(newRow, 11).setValue('In Queue');
       return;
     }
 
+    // Resolve the current rejection reason only after an unsuccessful match.
     const toolsSheet = sheet.getParent().getSheetByName('Automation_Tools');
     if (!toolsSheet) throw new Error('Sheet not found: Automation_Tools');
     const flagReason = String(toolsSheet.getRange('C18').getValue()).trim();

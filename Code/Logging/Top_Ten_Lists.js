@@ -1,6 +1,8 @@
 /** Made by Chadwick Hobgood, 1/26/2025
- * * Finds Top 10 Requestors (Total) and Top 10 Flagged Requestors.
- * * Maps emails to names and outputs to "Dashboard_Data_Link" Column N:Q.
+ * Replaces Dashboard_Data_Link N:Q with ten total/flagged requester rankings.
+ * Emails are lowercased and optionally mapped through Users A:B display names.
+ * Archive and dashboard are required; Users is optional. Source reads assume
+ * at least one archive data row and, when present, at least one Users row.
  */
 function updateTopTenDashboards() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -10,7 +12,8 @@ function updateTopTenDashboards() {
 
   const archiveData = archiveSheet.getRange(2, 1, archiveSheet.getLastRow() - 1, 11).getValues();
   
-  // 1. Create a Name Lookup Map {email: name}
+  // 1. Read Users without skipping a header. Keys must support toLowerCase();
+  // blank/non-string inputs are not validated or normalized beyond case here.
   const userMap = {};
   if (userSheet) {
     userSheet.getRange(1, 1, userSheet.getLastRow(), 2).getValues().forEach(row => {
@@ -18,7 +21,8 @@ function updateTopTenDashboards() {
     });
   }
 
-  // 2. Count Occurrences (Total and Flagged)
+  // 2. Count all requests with an email. Flag matching uses a case-sensitive
+  // substring test, so it is broader than the exact labels used by other reports.
   const totalCounts = {};
   const flaggedCounts = {};
 
@@ -34,7 +38,7 @@ function updateTopTenDashboards() {
     }
   });
 
-  // 3. Helper function to sort and format Top 10
+  // 3. Sort by descending count; ties keep the order of the collected email keys.
   const getTopTen = (countObj) => {
     return Object.keys(countObj)
       .map(email => [userMap[email] || email, countObj[email]]) // Use Name if found, else Email
@@ -48,7 +52,7 @@ function updateTopTenDashboards() {
   // 4. Prepare Output Array (Columns N, O, P, Q)
   const finalOutput = [["Top 10 Requestors", "Count", "Top 10 Flagged", "Count"]];
   
-  // Build rows up to 10
+  // Pad both rankings to ten rows so old entries cannot survive a shorter list.
   for (let i = 0; i < 10; i++) {
     const totalRow = topTotal[i] || ["", ""];
     const flaggedRow = topFlagged[i] || ["", ""];

@@ -7,11 +7,11 @@ The script uses fixed sheet names and column positions. These are code assumptio
 | Sheet | Used by | Assumptions |
 | --- | --- | --- |
 | `Form_Responses` | Queue handlers | Queue sheet configured by `QUEUE_SHEET_NAME`; row 1 is header; columns A, C, K, M, O, T:W are used by workflow code |
-| `Archive` | Archiving and reporting | Row 1 is header; A:V are copied/used for duplicate comparison; W receives the final archive time for completed or flagged requests; Z:AD receive duration formulas; reporting reads A, C, G, K, M, O, V, and W |
+| `Archive` | Archiving and reporting | Row 1 is header; full queue snapshots are appended; A:V is the duplicate key; W receives finalization time; Z:AD receive duration formulas; reporting reads A, C, G, K, M, O, V, and W |
 | `Automation_Tools` | Intake, assistant metrics, email, and utility controls | Assistant names begin in A5; accepted project types begin in B5:B; flag reasons begin in C5:C; C18 is the authorization rejection reason (`Not Currently Authorized User`); G7 is the inventory sort dropdown (`ON`, `OFF`, `PROCESSING...`) |
 | `Current_Roster` (separate spreadsheet) | Form intake authorization | Column D contains authorized email addresses; all used rows are read on each submission, without caching; blank addresses never match |
 | `Current Printer Information` | Form formulas and printer reporting | Printer data begins at A:C; A8 downward is the printer list for wear counts |
-| `Current_Filament_Inventory` | Inventory sorter | Row 7 is the header; rows 8 onward are records; column A is the ascending sort key; rows are sorted across the used columns together |
+| `Current_Filament_Inventory` | Sorter and student inventory publisher | Row 7 is the header; rows 8 onward are records; A is name/sort key, B stock, D notes; sorting moves all used columns together |
 | `Dashboard_Data_Link` | Reporting functions | Assistant table A:E; printer counts G:H; start/end-hour distribution J:L; top requestors N:Q; flag reason counts S:T; project-type totals V:Y; monthly requests AA onward; timing distributions AA:AK from row 16; timing summaries AQ:AT |
 | `Users` | Top requestor report | Column A contains email and B display name; row 1 onward is read as lookup data |
 | `Live View` (separate spreadsheet) | Data publishing | Queue projection uses A:B from row 2; available filament names use D from row 13 |
@@ -19,11 +19,13 @@ The script uses fixed sheet names and column positions. These are code assumptio
 
 ## Data publishing contracts
 
-- `publishLiveQueueView()` reads `Form_Responses` columns D and K from row 2, preserves their row alignment, and replaces the target sheet's A:B projection beginning at row 2. It clears stale rows when the source queue shrinks.
+- `publishLiveQueueView()` reads `Form_Responses` columns D and K separately from row 2 and maps matching indexes to target A:B. Part names use rich text to remain literal. It clears stale rows when the source queue shrinks. There is no queue lock around the two reads, so concurrent row movement can disrupt their alignment.
 - `publishStudentFilamentInventory()` reads `Current_Filament_Inventory` columns A, B, and D from row 8. It publishes column A when B is greater than 100 and D contains neither `Ignore in Student View` nor `Special Filament Request`; results replace the target sheet's D column block beginning at row 13.
 - `publishPrintQueueData()` reads the used `Dashboard_Data_Link` rectangle from A1, including blank cells within it. It clears all contents in the target `Print_Queue_Data` sheet, then writes the source values from A1. It expands the target sheet when needed and preserves its formatting.
 - The Live View publishers clear only their assigned output columns. Their target spreadsheet ID is configured in `Code/Data_Publishing/Publish_Live_Queue_View.js`; the dashboard publisher's target spreadsheet ID is configured in `Code/Data_Publishing/Publish_Print_Queue_Data.js`.
 - The account that runs a publisher must have edit access to its target spreadsheet and authorize cross-spreadsheet Sheets access through `authorizeScript()`.
+
+Publishers clear before writing and do not provide transactional replacement or a reporting-completion dependency. `authorizeScript()` opens the Live View destination and roster; it does not open the separate `Print_Queue_Data` destination.
 
 ## Queue and archive columns referenced in code
 
@@ -52,11 +54,13 @@ The archive function appends the queue row data as provided by its caller, then 
 
 ## Dashboard output ownership
 
-The logging functions write fixed column blocks. `updateAssistantMetrics()` clears only its A:E output; the other writers refresh only G:H, J:L, N:Q, S:T, V:Y, and AA onward. Flag reason counts include one row for each nonblank current reason in `Automation_Tools` C5:C and count `Archive` rows where K is `Flagged` and L exactly matches that reason. Project-type counts include one row per current `Automation_Tools` B5:B entry, count matching `Archive` G values, and split request counts into the current academic year (August through July) using Archive A. Time-delay analysis owns AA:AK from row 16 and AQ:AT, and measures V only as an in-progress timestamp; its W-based finalization durations include both completed and flagged archive rows. Keep unrelated dashboard data outside these owned blocks.
+The logging functions write separate blocks: A:E assistants, G:H printers, J:L hours, N:Q requesters, S:T reasons, V:Y project totals, AA onward monthly requests in rows 1–13, and timing from row 16. Timing uses AA:AK distributions and AQ:AT summaries; it also clears legacy AL:AO from row 16 through at least row 115. Keep unrelated data outside those clear ranges.
+
+Flag reasons retain nonempty configuration entries, including duplicates, and match K/L exactly. Project types are trimmed and deduplicated before matching Archive G, with lifetime totals and current academic-year counts from A. Runtime-local dates choose month membership, while monthly labels use the spreadsheet timezone; align those settings. Assistant names match case-insensitively without trimming; status comparisons generally require exact labels. The top-ten flagged count instead uses a case-sensitive `Flagged` substring.
 
 ## Timing-report measures
 
-`updateTimeDelayAnalysis()` calculates elapsed hours from actual timestamp values, ignores rows that are missing a required timestamp or have timestamps in reverse order, and rounds displayed values to whole hours. Its distributions are dynamically sized from their data range. When the standard high IQR outlier threshold identifies large values, those values are grouped into a final `> x hrs` bin rather than extending the ordinary range.
+`updateTimeDelayAnalysis()` calculates elapsed hours from actual timestamp values and excludes each invalid/missing/reversed timestamp pair from its corresponding measure. Other valid measures from that row can remain. Individual samples are rounded before binning and summary aggregation. Distributions use up to ten regular bins and an optional high-IQR overflow bin; empty distributions show `No data`, while empty summary groups show `No Uses`.
 
 | Measure | Eligible archive rows | Duration |
 | --- | --- | --- |
@@ -75,3 +79,5 @@ The logging functions write fixed column blocks. `updateAssistantMetrics()` clea
 - `sortCurrentFilamentInventory()` reorders rows 8 onward using A as the key. It does not delete rows, but any separate references that depend on fixed row positions should be reviewed.
 
 Use a copy of the spreadsheet to validate changes to row operations.
+
+Duplicate removal receives the complete used range, including row 1; header exclusion/validation is not implemented. W and later columns do not distinguish duplicate candidates. Destructive utilities do not validate header labels, and these positional contracts do not establish the live data-validation rules.

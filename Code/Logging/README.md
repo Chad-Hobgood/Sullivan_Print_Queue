@@ -10,10 +10,12 @@ These functions calculate dashboard tables. Most read from `Archive` and write t
 | `Request_and_Completion_Distribution()` | `Request_And_Completion_Distribution` | Hourly request start/end counts in J:L |
 | `updateTopTenDashboards()` | `Top_Ten_Lists.js` | Top requestors and flagged requestors in N:Q |
 | `updateFlagReasonCounts()` | `Flag_Reason_Counts.js` | Counts archived `Flagged` rows by current reason in S:T |
-| `updateProjectTypeCounts()` | `Project_Type_Counts.js` | Project-type totals in V:Y and August-July request counts in AA onward |
-| `updateTimeDelayAnalysis()` | `Time_Delay_Analysis.js` | Time-delay distributions in AA:AK from row 16 and completed-duration summaries in AQ:AT |
+| `updateProjectTypeCounts()` | `Project_Type_Counts.js` | Project-type totals in V:Y and August-July requests from AA1 in rows 1–13 |
+| `updateTimeDelayAnalysis()` | `Time_Delay_Analysis.js` | Distributions AA:AK and summaries AQ:AT from row 16; also clears legacy AL:AO |
 
 The logging handler stops and rethrows on the first error. Each dashboard writer refreshes only its own output block, so the writers do not depend on a particular order to preserve other dashboard data.
+
+The table lists writer execution order after the handler row. Empty-input handling differs: printer/hourly distribution can retain prior output; assistant/top-ten reads assume populated inputs. Timing clears at least 100 rows from row 16 and assumes enough row capacity. See the [review](../../docs/code-hygiene-review.md#medium-priority-strengthen-reporting-and-input-behavior) for deferred boundary/failure fixes.
 
 The filament sorter lives in [`Queue_Utils/`](../Queue_Utils/README.md) and is independent of `runLoggingUpdates()`. Sorting changes row order in `Current_Filament_Inventory`, while the dashboard handler has no need to perform that maintenance operation.
 

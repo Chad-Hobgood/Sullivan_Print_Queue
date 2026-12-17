@@ -2,6 +2,9 @@
  * Counts current project types from Automation_Tools B5:B against archived
  * requests. Writes totals to Dashboard_Data_Link V:Y and an August-July
  * request time series to AA onward.
+ * Summary totals cover all matching archive rows; monthly counts cover only
+ * valid submission dates within the academic year selected by runtime local time.
+ * Source sheets are required; the dashboard is created if absent.
  */
 function updateProjectTypeCounts() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -13,6 +16,7 @@ function updateProjectTypeCounts() {
   const dashboardSheet = ss.getSheetByName('Dashboard_Data_Link') ||
     ss.insertSheet('Dashboard_Data_Link');
   const projectTypes = getCurrentProjectTypes_(toolsSheet);
+  // Preseed every configured type so unused types appear with zero counts.
   const counts = new Map(projectTypes.map(projectType => [projectType, {
     requested: 0,
     flagged: 0,
@@ -39,6 +43,8 @@ function updateProjectTypeCounts() {
       if (row[10] === 'Flagged') projectTypeCounts.flagged++;
       if (row[10] === 'Completed') projectTypeCounts.completed++;
 
+      // A malformed or out-of-year timestamp still contributes to lifetime
+      // totals above, but must not enter this academic year's monthly series.
       const requestDate = row[0];
       if (requestDate instanceof Date && !isNaN(requestDate.getTime())) {
         const monthIndex = monthIndexByKey.get(getMonthKey_(requestDate));
@@ -61,6 +67,8 @@ function updateProjectTypeCounts() {
   ];
   writeProjectTypeSummary_(dashboardSheet, summaryResults);
 
+  // Labels use the sheet timezone; month membership above uses Date's local
+  // getters. Runtime and sheet timezone alignment is a deployment assumption.
   const monthlyResults = [
     ['Month', ...projectTypes],
     ...academicYearMonths.map((month, monthIndex) => [
@@ -73,6 +81,7 @@ function updateProjectTypeCounts() {
   Logger.log(`Updated project type counts for ${projectTypes.length} current project types.`);
 }
 
+/** Reads B5:B, trims names, and keeps the first occurrence of each nonblank type. */
 function getCurrentProjectTypes_(toolsSheet) {
   const toolsLastRow = toolsSheet.getLastRow();
   if (toolsLastRow < 5) return [];
@@ -82,10 +91,12 @@ function getCurrentProjectTypes_(toolsSheet) {
   return [...new Set(projectTypes)];
 }
 
+/** Preserves case while converting missing values to the empty string. */
 function normalizeProjectType_(value) {
   return value === null || value === undefined ? '' : String(value).trim();
 }
 
+/** Returns 12 local-time month starts, August through July, containing referenceDate. */
 function getAcademicYearMonths_(referenceDate) {
   const startYear = referenceDate.getMonth() >= 7
     ? referenceDate.getFullYear()
@@ -93,10 +104,12 @@ function getAcademicYearMonths_(referenceDate) {
   return Array.from({ length: 12 }, (_, index) => new Date(startYear, 7 + index, 1));
 }
 
+/** Internal local-time month key; the month number is zero-based (January = 0). */
 function getMonthKey_(date) {
   return `${date.getFullYear()}-${date.getMonth()}`;
 }
 
+/** Replaces V:Y through the longer of the prior/new table; expands columns only. */
 function writeProjectTypeSummary_(dashboardSheet, results) {
   const startColumn = 22; // V
   ensureDashboardColumns_(dashboardSheet, startColumn + 3);
@@ -117,6 +130,11 @@ function writeProjectTypeSummary_(dashboardSheet, results) {
   dashboardSheet.getRange('V1:Y1').setFontWeight('bold');
 }
 
+/**
+ * Replaces the 13-row academic-year table from AA1; width follows configured types.
+ * Prior row-1 headers determine the old width so removed type columns are cleared.
+ * Rows 14 onward are preserved for the separate timing report beginning at row 16.
+ */
 function writeMonthlyProjectTypeCounts_(dashboardSheet, results) {
   const startColumn = 27; // AA
   ensureDashboardColumns_(dashboardSheet, startColumn + results[0].length - 1);
@@ -135,6 +153,7 @@ function writeMonthlyProjectTypeCounts_(dashboardSheet, results) {
   dashboardSheet.getRange(1, startColumn, 1, results[0].length).setFontWeight('bold');
 }
 
+/** Grows column capacity to the one-based bound without changing row capacity. */
 function ensureDashboardColumns_(dashboardSheet, requiredLastColumn) {
   const existingColumns = dashboardSheet.getMaxColumns();
   if (existingColumns < requiredLastColumn) {

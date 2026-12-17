@@ -1,6 +1,8 @@
 /** Made by Chadwick Hobgood, 1/26/2025
- * * Creates separate distributions for Start Times (Archive Col A) and End Times (Archive Col W)
- * and outputs results to "Dashboard_Data_Link" Columns J:L.
+ * Replaces Dashboard_Data_Link J:L with 24 hourly request/finalization buckets.
+ * Archive A is submission time; W is archive time for Completed and Flagged.
+ * Date.getHours() uses the runtime timezone, not an explicit sheet timezone.
+ * Header-only Archive returns without clearing any previous dashboard output.
  */
 function Request_and_Completion_Distribution() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -19,7 +21,8 @@ function Request_and_Completion_Distribution() {
   // 2. Create an array of hours (0 to 23) to serve as our buckets
   const hours = Array.from({length: 24}, (_, i) => i);
 
-  // 3. Extract hours from the timestamps using map and filter
+  // 3. Bucket valid Date hours independently. A missing start does not exclude
+  // a valid end, and no final-status filter is applied to the archived records.
   const startHours = data.map(row => row[0] instanceof Date ? row[0].getHours() : null).filter(h => h !== null);
   const endHours = data.map(row => row[22] instanceof Date ? row[22].getHours() : null).filter(h => h !== null);
 
@@ -42,7 +45,7 @@ function Request_and_Completion_Distribution() {
     ...distributionResults
   ];
 
-  // 6. Clear previous data in Dashboard J:L to avoid ghosting
+  // 6. Replace only this report's columns; preserve adjacent dashboard blocks.
   const dashboardLastRow = dashboardSheet.getLastRow();
   if (dashboardLastRow >= 1) {
     dashboardSheet.getRange("J:L").clearContent();

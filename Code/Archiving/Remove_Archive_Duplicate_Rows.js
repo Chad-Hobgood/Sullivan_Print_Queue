@@ -1,17 +1,19 @@
 /**
  * Made by Chadwick Hobgood, Engineering lead, 1/25/2026
  * 
- * The orginal version of this was much much more complicated, I have learned to read the docs since then
- * Takes the Archive sheet and checks to see if there is duplicates
- * I have this set to run nightly (but with its speed it could be run on the hour/minute frequency)
+ * Delegates duplicate-row removal to Sheets using A:V as the comparison key.
+ * The entire used range, including row 1 and columns after V, is passed through;
+ * W timestamps and Z:AD formulas do not distinguish otherwise matching records.
+ * No lock or header validation is applied. The actual schedule is configured
+ * outside this repository; missing/header-only Archive is a no-op.
  */
 function removeDuplicateArchiveRows() {  
-  //make sure that the spreadhseet exists
+  // Limit this maintenance operation to Archive in the active spreadsheet.
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const archiveSheet = ss.getSheetByName('Archive');
   if (!archiveSheet) return;
 
-  //get the last row, if the last row is the first dont do anything
+  // Skip missing data; this check does not validate or exclude the header later.
   const lastRow = archiveSheet.getLastRow();
   if (lastRow <= 1) return;
 
@@ -22,10 +24,11 @@ function removeDuplicateArchiveRows() {
     columnsToCheck.push(i);
   }
 
-  // Use the built-in removeDuplicates method on the entire data range
+  // Compare A:V but remove matching rows across the full data range. This is
+  // content-based cleanup, not a request-ID or notification-idempotency check.
   const range = archiveSheet.getDataRange();
   range.removeDuplicates(columnsToCheck);
 
-  //leave a logger message
+  // Log completion; the native method's removed-row count is not recorded.
   Logger.log('Duplicates removed using native method.');
 }
